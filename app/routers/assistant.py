@@ -32,8 +32,18 @@ router = APIRouter(prefix="/api/assistant", tags=["assistant"])
 OLLAMA_URL = os.getenv("AXIS_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 FAST_MODEL = os.getenv("AXIS_AI_FAST_MODEL", "qwen2.5:0.5b")
 DEEP_MODEL = os.getenv("AXIS_AI_DEEP_MODEL", "qwen2.5:7b")
-FAST_TIMEOUT = 60
+FAST_TIMEOUT = 120  # 冷啟動（Ollama 剛啟動、模型還沒載入）實測可達 40～60 秒
 DEEP_TIMEOUT = 240  # 7b 第一次載入模型較久
+
+
+def _keep_alive():
+    """模型留在記憶體／顯示卡的時間（Ollama keep_alive）。預設 -1＝永久，避免閒置 5 分鐘後被卸載、下一題要重新載入。
+    可填秒數（例如 1800）或 Ollama 的時間字串（例如 30m）。"""
+    v = os.getenv("AXIS_AI_KEEP_ALIVE", "-1").strip()
+    return int(v) if v.lstrip("-").isdigit() else v
+
+
+KEEP_ALIVE = _keep_alive()
 MAX_HISTORY = 6
 
 # 出現任一關鍵字 → 營運／專案（大模型）；其餘一律當成伺服器狀態（小模型）
@@ -137,7 +147,7 @@ SYSTEM_PROMPT = (
 def ask_ollama(model: str, messages: list, timeout: int) -> str:
     try:
         r = requests.post(f"{OLLAMA_URL}/api/chat", json={
-            "model": model, "messages": messages, "stream": False,
+            "model": model, "messages": messages, "stream": False, "keep_alive": KEEP_ALIVE,
             "options": {"temperature": 0.3, "num_ctx": 4096},
         }, timeout=timeout)
     except requests.RequestException:
