@@ -1,0 +1,27 @@
+<!-- Absolute Axis - 核心助手（assistant.js 以 h()／textContent 產生對話泡泡；模型回答不插入 HTML） -->
+<div id="view-assistant" class="view-section">
+    <div class="page-wrap">
+        <div class="page-head">
+            <div>
+                <p class="w-muted page-sub page-lead">用對話查詢：伺服器狀態由 <b id="ai-fast-name">小模型</b> 快速回答；公司營運與專案進度交給 <b id="ai-deep-name">大模型</b>。</p>
+            </div>
+            <span id="ai-status" class="w-muted ai-status">檢查 Ollama…</span>
+        </div>
+
+        <div class="ai-suggest">
+            <button type="button" class="btn btn-outline btn-sm" data-q="伺服器現在 CPU 和記憶體使用率多少？">伺服器負載</button>
+            <button type="button" class="btn btn-outline btn-sm" data-q="Minecraft 伺服器現在在線嗎？">Minecraft 狀態</button>
+            <button type="button" class="btn btn-outline btn-sm" data-q="目前公司接案的營運狀況如何？">營運概況</button>
+            <button type="button" class="btn btn-outline btn-sm" data-q="各專案本週目標進度如何？">專案進度</button>
+        </div>
+
+        <section class="form-card ai-chat" aria-label="對話紀錄">
+            <div id="ai-log" class="ai-log" aria-live="polite"></div>
+        </section>
+
+        <form id="ai-form" class="ai-form" onsubmit="assistantSend(event)">
+            <input type="text" id="ai-input" class="t-input" maxlength="1000" placeholder="問點什麼，例如：磁碟還剩多少？" aria-label="輸入問題" autocomplete="off">
+            <button type="submit" id="ai-send" class="btn btn-primary">送出</button>
+        </form>
+    </div>
+</div>
