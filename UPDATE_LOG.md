@@ -1,3 +1,10 @@
+### [V60] - 2026-11-28 更新日誌
+
+#### 核心助手啟用：本機 Ollama 雙模型分工
+- **[新增] 核心助手（`/axai`）**：原本的「尚未開放」頁換成對話介面（`static/components/views/assistant.html`、`static/js/assistant.js`），僅管理員可見。
+- **[新增] 後端 `app/routers/assistant.py`（`/api/assistant/status`、`/api/assistant/ask`）**：依關鍵字分流——伺服器狀態（CPU、記憶體、磁碟、開機時間、Minecraft）交給 `qwen2.5:0.5b`；公司營運（接案、反饋、會員）與專案進度（專案目標）交給 `qwen2.5:7b`。小模型只拿得到伺服器資料，不會看到營運資料；模型只回答、不執行任何操作。
+- **[設定] 新環境變數**：`AXIS_OLLAMA_URL`（預設 `http://127.0.0.1:11434`）、`AXIS_AI_FAST_MODEL`、`AXIS_AI_DEEP_MODEL`；已加入 `docker-compose.yml`。Ollama 若不在 axis-server 同一台主機，需在 `.env` 設定 `AXIS_OLLAMA_URL`。
+
 ### [V59] - 2026-07-11 更新日誌
 
 #### Minecraft 伺服器 Watchdog 死鎖修復（P0）

@@ -2449,3 +2449,20 @@ label.ios-row { cursor: pointer; }
 .goals-log-body { font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .goals-danger { color: var(--danger-color) !important; margin-left: auto; }
 @media (max-width: 768px) { .goals-grid { grid-template-columns: minmax(0, 1fr); } .goals-week { margin-right: 0; width: 100%; } }
+
+/* ---------- 核心助手（assistant.html／assistant.js） ---------- */
+.ai-status { font-size: 13px; }
+.ai-status.ai-ok { color: #34C759; }
+.ai-suggest { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.ai-chat { padding: 14px; }
+.ai-log { height: 52vh; min-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.ai-log:empty::before { content: "還沒有對話，試試上面的快速問題。"; color: var(--text-muted); margin: auto; font-size: 14px; }
+.ai-msg { display: flex; flex-direction: column; max-width: 82%; }
+.ai-user { align-self: flex-end; align-items: flex-end; }
+.ai-assistant, .ai-error { align-self: flex-start; }
+.ai-bubble { padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.55; font-size: 14px; background: var(--card-bg); border: 1px solid rgba(127, 127, 127, 0.18); }
+.ai-user .ai-bubble { background: var(--accent-color); color: #fff; border-color: transparent; }
+.ai-error .ai-bubble { color: #FF453A; }
+.ai-meta { font-size: 11px; margin-top: 3px; }
+.ai-form { display: flex; gap: 8px; margin-top: 12px; }
+.ai-form .t-input { flex: 1; margin: 0; }

@@ -26,7 +26,7 @@ const ROUTE_MAP = {
     '/iot': 'smart',
     '/axcloud': 'cloud',
     '/nas': 'nas-mgnt',
-    '/axai': 'ai',
+    '/axai': 'assistant',
     '/livedata': 'metrics',
     '/system': 'settings',
     '/idmanage': 'admin',
@@ -45,6 +45,7 @@ const VIEW_TO_ROUTE = {
     'cloud': '/axcloud',
     'nas-mgnt': '/nas',
     'ai': '/axai',
+    'assistant': '/axai',
     'placeholder': '/axai',
     'metrics': '/livedata',
     'settings': '/system',
@@ -108,12 +109,8 @@ function switchView(v, pushHistory = true) {
         }, 100);
     }
 
-    if (['ai'].includes(v)) {
-        const ts = { 'ai': '核心助手' };
-        // 圖示是 placeholder.html 裡的線條 SVG（不再塞 emoji）
-        document.getElementById('ph-title').textContent = ts[v] + " 尚未開放";
-        v = 'placeholder';
-    }
+    // 核心助手：舊的 'ai' 視圖名稱（/axai）對應到 assistant 視圖
+    if (v === 'ai') v = 'assistant';
 
     // 獨立前台頁面樣式控制（未登入或正在登入視圖時隱藏側邊欄及 Header）
     if (!token || v === 'login') {
@@ -136,7 +133,7 @@ function switchView(v, pushHistory = true) {
     if (targetView) targetView.classList.add('active');
     
     let nId = 'nav-' + v;
-    if (v === 'placeholder') {
+    if (v === 'placeholder' || v === 'assistant') {
         nId = 'nav-ai';
     }
     
@@ -166,7 +163,8 @@ function switchView(v, pushHistory = true) {
         'gigs': '接案中樞',
         'opensource': '開源代碼分享',
         'feedback': '意見反饋',
-        'goals': '專案目標'
+        'goals': '專案目標',
+        'assistant': '核心助手'
     };
     
     document.getElementById('page-title-text').innerText = titles[v] || document.getElementById('ph-title').textContent.replace(' 尚未開放', '');
@@ -196,6 +194,7 @@ function switchView(v, pushHistory = true) {
     if (v === 'opensource') { if (typeof loadGitHubRepos === 'function') loadGitHubRepos(); }
     if (v === 'feedback') { if (typeof loadFeedbacks === 'function') loadFeedbacks(); }
     if (v === 'goals') { if (typeof loadGoals === 'function') loadGoals(); }
+    if (v === 'assistant') { if (typeof loadAssistant === 'function') loadAssistant(); }
 
     // 收合行動端側邊欄
     if (typeof closeSidebar === 'function') closeSidebar();
