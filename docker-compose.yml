@@ -38,6 +38,8 @@ services:
       - AXIS_OLLAMA_URL=${AXIS_OLLAMA_URL:-http://127.0.0.1:11434}
       - AXIS_AI_FAST_MODEL=${AXIS_AI_FAST_MODEL:-qwen2.5:0.5b}
       - AXIS_AI_DEEP_MODEL=${AXIS_AI_DEEP_MODEL:-qwen2.5:7b}
+      # 模型常駐時間（-1＝永久，不會閒置 5 分鐘後被卸載）
+      - AXIS_AI_KEEP_ALIVE=${AXIS_AI_KEEP_ALIVE:--1}
       # 必填、不得有預設值：預設值寫在 repo 裡等於公開，任何人都能偽造管理員登入
       - AXIS_JWT_SECRET=${AXIS_JWT_SECRET:?請在 .env 設定 AXIS_JWT_SECRET，產生方式見 .env.example}
       # 資料庫裡還沒有任何管理員時，用這組帳密建立第一個管理員（帳號預設 admin）；密碼沒有預設值

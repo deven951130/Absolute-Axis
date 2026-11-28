@@ -121,3 +121,30 @@ def test_ollama_unreachable_returns_503(monkeypatch):
     with pytest.raises(HTTPException) as e:
         assistant.ask_ollama("qwen2.5:0.5b", [], timeout=2)
     assert e.value.status_code == 503
+
+
+@pytest.mark.parametrize("env,expected", [(None, -1), ("-1", -1), ("1800", 1800), ("30m", "30m")])
+def test_keep_alive_parsing(monkeypatch, env, expected):
+    if env is None:
+        monkeypatch.delenv("AXIS_AI_KEEP_ALIVE", raising=False)
+    else:
+        monkeypatch.setenv("AXIS_AI_KEEP_ALIVE", env)
+    assert assistant._keep_alive() == expected
+
+
+def test_request_sends_keep_alive(monkeypatch):
+    sent = {}
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"message": {"content": "ok"}}
+
+    def fake_post(url, json, timeout):
+        sent.update(json)
+        return R()
+
+    monkeypatch.setattr(assistant.requests, "post", fake_post)
+    assert assistant.ask_ollama("qwen2.5:7b", [], timeout=5) == "ok"
+    assert sent["keep_alive"] == assistant.KEEP_ALIVE
