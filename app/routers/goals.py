@@ -5,6 +5,7 @@
 - 資料存於 app/project-goals.json（不進 git）
 - 人員操作：僅 Administrator（JWT）
 - 排程任務（Claude 每日同步）：以 X-Goals-Token 標頭驗證，token 來自環境變數 AXIS_GOALS_TOKEN
+  排程 token 可以：讀取、推送每日進度、匯入每週目標（只新增，見 docs/specs/goals-weekly-import.md）
 """
 import os
 import re
@@ -16,7 +17,7 @@ from datetime import datetime, date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Header
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.config import BASE_PATH
 from app.utils import get_current_user_obj_optional, log_event, require_admin
@@ -129,6 +130,46 @@ class ProgressUpdate(BaseModel):
 
 class ProgressBatch(BaseModel):
     updates: List[ProgressUpdate]
+
+
+MAX_WEEKLY_IMPORT_GOALS = 20  # 每專案每次匯入上限（規格 docs/specs/goals-weekly-import.md）
+
+
+class WeeklyImportProject(BaseModel):
+    project_id: Optional[str] = Field(None, max_length=40)
+    name: Optional[str] = Field(None, max_length=80)
+    goals: List[str] = Field(..., min_length=1, max_length=MAX_WEEKLY_IMPORT_GOALS)
+
+    @field_validator("goals")
+    @classmethod
+    def _check_goals(cls, v: List[str]) -> List[str]:
+        out = []
+        for t in v:
+            t = t.strip()
+            if not t or len(t) > 300:
+                raise ValueError("每項目標需為 1–300 字元")
+            out.append(t)
+        return out
+
+    @model_validator(mode="after")
+    def _need_ref(self):
+        if not (self.project_id or "").strip() and not (self.name or "").strip():
+            raise ValueError("每個專案需提供 name 或 project_id")
+        return self
+
+
+class WeeklyImport(BaseModel):
+    week: str = Field(..., max_length=10)
+    source: str = Field(..., max_length=200)
+    projects: List[WeeklyImportProject] = Field(..., min_length=1, max_length=50)
+
+    @field_validator("source")
+    @classmethod
+    def _check_source(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("source 不可為空")
+        return v
 
 
 _WEEK_RE = re.compile(r"^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$")
@@ -267,6 +308,69 @@ def delete_goal(pid: str, gid: str, user: dict = Depends(require_admin)):
             del p[bucket][key]
         _save(data)
     return {"status": "ok"}
+
+
+# ----------------- 每週目標匯入（排程任務 / 手動） -----------------
+def _match_project(data: dict, ref: WeeklyImportProject) -> Optional[dict]:
+    pid = (ref.project_id or "").strip()
+    if pid:
+        return next((p for p in data["projects"] if p["id"] == pid), None)
+    name = (ref.name or "").strip().lower()
+    return next((p for p in data["projects"] if p["name"].strip().lower() == name), None)
+
+
+@router.post("/weekly-import")
+def weekly_import(req: WeeklyImport, actor: str = Depends(require_actor)):
+    """
+    匯入每週目標（規格：docs/specs/goals-weekly-import.md）。
+    只新增、不刪除／修改／勾選完成；同專案同週文字相同者略過（冪等）；找不到的專案不建立。
+    """
+    _validate_key("weekly", req.week)
+    added_total = skipped_total = 0
+    results, not_found = [], []
+    with _LOCK:
+        data = _load()
+        for ref in req.projects:
+            p = _match_project(data, ref)
+            if p is None:
+                not_found.append({"name": ref.name, "project_id": ref.project_id})
+                continue
+            _ensure_shape(p)
+            existing = p["weekly_goals"].get(req.week, [])
+            seen = {g.get("text", "").strip() for g in existing}
+            new_goals, skipped = [], 0
+            for text in ref.goals:
+                if text in seen:
+                    skipped += 1
+                    continue
+                seen.add(text)
+                new_goals.append({
+                    "id": _new_id(),
+                    "text": text,
+                    "done": False,
+                    "done_at": None,
+                    "done_by": None,
+                    "note": "",
+                    "created_at": _now(),
+                    "created_by": actor,
+                    "source": req.source,
+                })
+            if new_goals:
+                p["weekly_goals"].setdefault(req.week, []).extend(new_goals)
+            added_total += len(new_goals)
+            skipped_total += skipped
+            results.append({"project_id": p["id"], "name": p["name"], "added": len(new_goals), "skipped": skipped})
+        if added_total:
+            _save(data)
+    log_event(actor, f"GOALS: Weekly import {req.week} from [{req.source}] added={added_total} skipped={skipped_total} not_found={len(not_found)}")
+    return {
+        "status": "ok",
+        "week": req.week,
+        "added": added_total,
+        "skipped": skipped_total,
+        "not_found": not_found,
+        "results": results,
+    }
 
 
 # ----------------- 進度同步（排程任務 / 手動） -----------------

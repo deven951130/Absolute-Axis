@@ -1,3 +1,9 @@
+### [V61] - 2026-11-29 更新日誌
+
+#### 專案目標：排程 token 可匯入每週目標
+- **[新增] `POST /api/goals/weekly-import`**（`app/routers/goals.py`）：排程 token（`X-Goals-Token`）或管理員可匯入每週目標。只新增、不刪除／修改／勾選完成；同專案同週文字相同者略過（可重複執行）；每專案每次最多 20 項（超過整筆拒絕）；找不到的專案回報在 `not_found`、不自動建立；新目標記錄 `created_by` 與 `source`。規格見 `docs/specs/goals-weekly-import.md`。
+- **[新增] `scripts/goals_sync.py weekly <json檔>`**：用專案名稱對應 project_id 後送出，沿用既有設定檔與 User-Agent。
+
 ### [V60] - 2026-11-28 更新日誌
 
 #### 核心助手啟用：本機 Ollama 雙模型分工

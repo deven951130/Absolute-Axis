@@ -154,3 +154,103 @@ def test_progress_push_never_unchecks(client):
 def test_progress_unknown_project_404(client):
     body = {"updates": [{"project_id": "nope", "date": "2026-11-26", "summary": "x"}]}
     assert client.post("/api/goals/progress", json=body, headers=SYNC).status_code == 404
+
+
+# ----------------- 每週目標匯入（docs/specs/goals-weekly-import.md） -----------------
+def _weekly(client, body, headers=SYNC):
+    return client.post("/api/goals/weekly-import", json=body, headers=headers)
+
+
+def _wbody(projects, week="2026-W50", source="zeroneer goals/2026-W50.md"):
+    return {"week": week, "source": source, "projects": projects}
+
+
+def test_weekly_import_auth(client):
+    _project(client)
+    body = _wbody([{"name": "DeviceHub", "goals": ["A"]}])
+    assert _weekly(client, body, headers={"X-Goals-Token": "wrong"}).status_code == 401
+    assert _weekly(client, body, headers={}).status_code == 401
+    assert _weekly(client, body, headers=MEMBER).status_code == 401
+    assert _weekly(client, body, headers=ADMIN).status_code == 200
+    proj = client.get("/api/goals", headers=ADMIN).json()["projects"][0]
+    assert [g["text"] for g in proj["weekly_goals"]["2026-W50"]] == ["A"]  # 錯誤 token 沒有寫入
+
+
+def test_weekly_import_adds_with_metadata_and_is_idempotent(client):
+    p = _project(client)
+    body = _wbody([{"name": " devicehub ", "goals": ["Worker 上線", "補測試", "Worker 上線"]}])
+    r = _weekly(client, body)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert (j["added"], j["skipped"], j["not_found"]) == (2, 1, [])
+    assert j["results"] == [{"project_id": p["id"], "name": "DeviceHub", "added": 2, "skipped": 1}]
+
+    j2 = _weekly(client, body).json()
+    assert (j2["added"], j2["skipped"]) == (0, 3)
+
+    goals_ = client.get("/api/goals", headers=ADMIN).json()["projects"][0]["weekly_goals"]["2026-W50"]
+    assert [g["text"] for g in goals_] == ["Worker 上線", "補測試"]
+    for g in goals_:
+        assert g["created_by"] == "claude-sync"
+        assert g["source"] == "zeroneer goals/2026-W50.md"
+        assert g["done"] is False and g["done_by"] is None
+
+
+def test_weekly_import_never_modifies_existing(client):
+    p = _project(client)
+    g = _goal(client, p["id"], "weekly", "2026-W50", "既有目標")
+    client.patch(f"/api/goals/projects/{p['id']}/goals/{g['id']}", json={"done": True}, headers=ADMIN)
+    r = _weekly(client, _wbody([{"project_id": p["id"], "goals": ["既有目標", "新目標"]}]))
+    assert (r.json()["added"], r.json()["skipped"]) == (1, 1)
+    goals_ = client.get("/api/goals", headers=ADMIN).json()["projects"][0]["weekly_goals"]["2026-W50"]
+    assert goals_[0]["id"] == g["id"] and goals_[0]["done"] is True and goals_[0]["done_by"] == "sparkle"
+    assert "created_by" not in goals_[0]
+    assert goals_[1]["text"] == "新目標" and goals_[1]["done"] is False
+
+
+def test_weekly_import_limit_rejects_whole_request(client):
+    _project(client)
+    _project(client, "Other")
+    body = _wbody([
+        {"name": "Other", "goals": ["ok"]},
+        {"name": "DeviceHub", "goals": [f"g{i}" for i in range(21)]},
+    ])
+    assert _weekly(client, body).status_code == 422
+    assert all(p["weekly_goals"] == {} for p in client.get("/api/goals", headers=ADMIN).json()["projects"])
+    ok = _wbody([{"name": "DeviceHub", "goals": [f"g{i}" for i in range(20)]}])
+    assert _weekly(client, ok).json()["added"] == 20
+
+
+def test_weekly_import_unknown_project_not_created(client):
+    p = _project(client)
+    body = _wbody([
+        {"name": "不存在的專案", "goals": ["x"]},
+        {"project_id": "nope", "goals": ["y"]},
+        {"name": "DeviceHub", "goals": ["z"]},
+    ])
+    j = _weekly(client, body).json()
+    assert j["added"] == 1
+    assert j["not_found"] == [{"name": "不存在的專案", "project_id": None}, {"name": None, "project_id": "nope"}]
+    projs = client.get("/api/goals", headers=ADMIN).json()["projects"]
+    assert [x["id"] for x in projs] == [p["id"]]
+
+
+@pytest.mark.parametrize("week", ["2026-11-26", "2026-W60", "2026-W00", "2026W50", "26-W50"])
+def test_weekly_import_bad_week(client, week):
+    _project(client)
+    r = _weekly(client, _wbody([{"name": "DeviceHub", "goals": ["x"]}], week=week))
+    assert r.status_code in (400, 422)
+    assert client.get("/api/goals", headers=ADMIN).json()["projects"][0]["weekly_goals"] == {}
+
+
+@pytest.mark.parametrize("projects,source", [
+    ([{"goals": ["x"]}], "s"),                         # 沒有 name 也沒有 project_id
+    ([{"name": "DeviceHub", "goals": []}], "s"),       # 空清單
+    ([{"name": "DeviceHub", "goals": ["  "]}], "s"),   # 空白文字
+    ([{"name": "DeviceHub", "goals": ["x" * 301]}], "s"),
+    ([{"name": "DeviceHub", "goals": ["x"]}], "   "),  # 空 source
+    ([], "s"),
+])
+def test_weekly_import_validation(client, projects, source):
+    _project(client)
+    assert _weekly(client, _wbody(projects, source=source)).status_code == 422

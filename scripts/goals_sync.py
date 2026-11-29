@@ -4,6 +4,10 @@
 用法：
   python scripts/goals_sync.py collect [--date YYYY-MM-DD]   # 從伺服器取專案清單，掃描本機專案，輸出 JSON 到 stdout
   python scripts/goals_sync.py push <updates.json>           # 把整理好的進度推送到伺服器
+  python scripts/goals_sync.py weekly <weekly.json>          # 匯入老闆核准的每週目標（只新增，重複略過）
+    weekly.json：{"week": "2026-W50", "source": "zeroneer goals/2026-W50.md",
+                  "projects": [{"name": "DeviceHub", "goals": ["目標一", "目標二"]}]}
+    規格：docs/specs/goals-weekly-import.md
 
 設定（依序找第一個存在的）：
   1. 環境變數 AXIS_GOALS_URL / AXIS_GOALS_TOKEN
@@ -167,6 +171,32 @@ def push(file_path):
     print(json.dumps(res, ensure_ascii=False, indent=2))
 
 
+def resolve_weekly_projects(body, server_projects):
+    """把 projects[].name 對應成 project_id（去頭尾空白、不分大小寫）。對應不到的保留 name，由伺服器回報 not_found。"""
+    by_name = {p["name"].strip().lower(): p["id"] for p in server_projects}
+    resolved = []
+    for item in body.get("projects", []):
+        item = dict(item)
+        if not item.get("project_id") and item.get("name"):
+            pid = by_name.get(item["name"].strip().lower())
+            if pid:
+                item["project_id"] = pid
+        resolved.append(item)
+    return {**body, "projects": resolved}
+
+
+def weekly(file_path):
+    with open(file_path, "r", encoding="utf-8") as f:
+        body = json.load(f)
+    data = api("GET", "/api/goals")
+    body = resolve_weekly_projects(body, data.get("projects", []))
+    res = api("POST", "/api/goals/weekly-import", body)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    if res.get("not_found"):
+        names = ", ".join(str(x.get("name") or x.get("project_id")) for x in res["not_found"])
+        print(f"[goals_sync] 找不到專案（未建立）：{names}", file=sys.stderr)
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -175,9 +205,13 @@ def main():
     c.add_argument("--date", default=date.today().isoformat())
     p = sub.add_parser("push")
     p.add_argument("file")
+    w = sub.add_parser("weekly")
+    w.add_argument("file")
     args = ap.parse_args()
     if args.cmd == "collect":
         print(json.dumps(collect(date.fromisoformat(args.date)), ensure_ascii=False, indent=2))
+    elif args.cmd == "weekly":
+        weekly(args.file)
     else:
         push(args.file)
 
