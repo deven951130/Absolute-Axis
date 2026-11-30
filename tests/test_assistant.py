@@ -28,11 +28,19 @@ def fake_require_admin(authorization: str = Header(None)):
 _saved_utils = sys.modules.get("app.utils")
 _utils = types.ModuleType("app.utils")
 _utils.require_admin = fake_require_admin
-_utils.get_current_user_obj_optional = lambda authorization=None: None
+
+
+def fake_optional(authorization: str = Header(None)):
+    return USERS.get(authorization)
+
+
+# 和 tests/test_goals.py 的替身行為一致：goals 模組只會被匯入一次，誰先匯入都不能影響另一邊的測試
+_utils.get_current_user_obj_optional = fake_optional
 _utils.log_event = lambda *a, **k: None
 sys.modules["app.utils"] = _utils
 try:
     from app.routers import assistant  # noqa: E402
+    from app.routers import goals  # noqa: E402  （execute 會呼叫 goals 的函式）
 finally:
     if _saved_utils is not None:
         sys.modules["app.utils"] = _saved_utils
@@ -46,9 +54,9 @@ ADMIN = {"Authorization": "Bearer admin"}
 def client(monkeypatch):
     calls = []
 
-    def fake_ask(model, messages, timeout):
-        calls.append({"model": model, "messages": messages})
-        return f"answer from {model}"
+    def fake_ask(model, messages, timeout, tools=None):
+        calls.append({"model": model, "messages": messages, "tools": tools})
+        return c.reply if c.reply is not None else {"content": f"answer from {model}"}
 
     monkeypatch.setattr(assistant, "ask_ollama", fake_ask)
     monkeypatch.setattr(assistant, "server_context", lambda: "CPU 使用率：12%")
@@ -59,6 +67,7 @@ def client(monkeypatch):
     app.dependency_overrides[assistant.get_db] = lambda: None
     c = TestClient(app)
     c.calls = calls
+    c.reply = None
     return c
 
 
@@ -146,5 +155,86 @@ def test_request_sends_keep_alive(monkeypatch):
         return R()
 
     monkeypatch.setattr(assistant.requests, "post", fake_post)
-    assert assistant.ask_ollama("qwen2.5:7b", [], timeout=5) == "ok"
+    assert assistant.ask_ollama("qwen2.5:7b", [], timeout=5)["content"] == "ok"
     assert sent["keep_alive"] == assistant.KEEP_ALIVE
+
+
+# ----------------- 目標操作：提議 → 確認 → 執行 -----------------
+@pytest.fixture
+def goals_file(tmp_path, monkeypatch):
+    import json
+    from datetime import date
+    y, w, _ = date.today().isocalendar()
+    data = {"projects": [
+        {"id": "p1", "name": "DeviceHub", "status": "active",
+         "weekly_goals": {f"{y}-W{w:02d}": [{"id": "g1", "text": "ESP32 韌體 OTA", "done": False}]},
+         "daily_goals": {}, "progress_log": []},
+        {"id": "p2", "name": "finance-app", "status": "active", "weekly_goals": {}, "daily_goals": {}, "progress_log": []},
+    ], "last_sync": None}
+    f = tmp_path / "goals.json"
+    f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(goals, "GOALS_FILE", str(f))
+    return f
+
+
+def _tool(name, **args):
+    return {"function": {"name": name, "arguments": args}}
+
+
+def test_deep_lane_offers_tools_fast_lane_does_not(client, goals_file):
+    client.post("/api/assistant/ask", json={"question": "CPU?"}, headers=ADMIN)
+    client.post("/api/assistant/ask", json={"question": "專案進度？"}, headers=ADMIN)
+    assert client.calls[0]["tools"] is None
+    assert {t["function"]["name"] for t in client.calls[1]["tools"]} == {"add_goal", "set_goal_done"}
+
+
+def test_tool_call_becomes_proposal_without_writing(client, goals_file):
+    before = goals_file.read_text(encoding="utf-8")
+    client.reply = {"content": "", "tool_calls": [_tool("add_goal", project="devicehub", kind="weekly", text="寫 OTA 測試")]}
+    d = client.post("/api/assistant/ask", json={"question": "幫 DeviceHub 加本週目標：寫 OTA 測試"}, headers=ADMIN).json()
+    assert len(d["actions"]) == 1
+    a = d["actions"][0]
+    assert a["type"] == "add_goal" and a["project_id"] == "p1" and a["text"] == "寫 OTA 測試"
+    assert "確認執行" in d["answer"]
+    assert goals_file.read_text(encoding="utf-8") == before  # 只是提議，還沒寫入
+
+
+def test_unknown_project_is_reported(client, goals_file):
+    client.reply = {"content": "", "tool_calls": [_tool("add_goal", project="不存在", kind="weekly", text="x")]}
+    d = client.post("/api/assistant/ask", json={"question": "加目標"}, headers=ADMIN).json()
+    assert d["actions"] == [] and "找不到專案" in d["answer"]
+
+
+def test_set_goal_done_resolves_goal_id(client, goals_file):
+    client.reply = {"content": "", "tool_calls": [_tool("set_goal_done", project="DeviceHub", goal="OTA")]}
+    d = client.post("/api/assistant/ask", json={"question": "OTA 目標完成了"}, headers=ADMIN).json()
+    assert d["actions"][0]["goal_id"] == "g1" and d["actions"][0]["done"] is True
+
+
+def test_false_claim_gets_warning(client, goals_file):
+    client.reply = {"content": "好的，已經貼上本週目標。"}
+    d = client.post("/api/assistant/ask", json={"question": "幫我貼上週目標"}, headers=ADMIN).json()
+    assert d["actions"] == [] and assistant.CLAIM_NOTICE.strip() in d["answer"]
+
+
+def test_execute_writes_goals(client, goals_file):
+    import json
+    r = client.post("/api/assistant/execute", headers=ADMIN, json={"actions": [
+        {"type": "add_goal", "project_id": "p2", "kind": "weekly", "key": "2026-W49", "text": "記帳匯出 CSV"},
+        {"type": "set_goal_done", "project_id": "p1", "goal_id": "g1", "done": True},
+    ]})
+    assert r.status_code == 200
+    assert all(x["ok"] for x in r.json()["results"])
+    data = json.loads(goals_file.read_text(encoding="utf-8"))
+    p1, p2 = data["projects"]
+    assert p2["weekly_goals"]["2026-W49"][0]["text"] == "記帳匯出 CSV"
+    assert next(iter(p1["weekly_goals"].values()))[0]["done"] is True
+
+
+def test_execute_reports_bad_key_and_requires_admin(client, goals_file):
+    r = client.post("/api/assistant/execute", headers=ADMIN, json={"actions": [
+        {"type": "add_goal", "project_id": "p2", "kind": "weekly", "key": "bad", "text": "x"}]})
+    assert r.json()["results"][0]["ok"] is False
+    assert client.post("/api/assistant/execute", json={"actions": [
+        {"type": "add_goal", "project_id": "p2", "kind": "weekly", "key": "2026-W49", "text": "x"}]},
+        headers={"Authorization": "Bearer member"}).status_code == 403
