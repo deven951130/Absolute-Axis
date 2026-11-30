@@ -161,7 +161,8 @@ TOOLS = [
             "project": {"type": "string", "description": "專案名稱，需和即時資料中的專案名稱一致"},
             "kind": {"type": "string", "enum": ["weekly", "daily"], "description": "weekly＝每週目標，daily＝每日目標"},
             "text": {"type": "string", "description": "目標內容"},
-            "key": {"type": "string", "description": "週次 YYYY-Www 或日期 YYYY-MM-DD；省略＝本週／今天"},
+            "when": {"type": "string", "enum": ["this_week", "next_week", "last_week", "today", "tomorrow"],
+                     "description": "目標屬於哪一週／哪一天；使用者沒特別說就用 this_week（每週）或 today（每日）"},
         }},
     }},
     {"type": "function", "function": {
@@ -202,6 +203,16 @@ def ask_ollama(model: str, messages: list, timeout: int, tools: Optional[list] =
 def _week_key(d: date) -> str:
     y, w, _ = d.isocalendar()
     return f"{y}-W{w:02d}"
+
+
+def _resolve_when(kind: str, when: str) -> str:
+    """模型只選「本週／下週／今天…」，實際的週次／日期由後端計算（小模型常把週次寫錯）"""
+    today = date.today()
+    if kind == "weekly":
+        offset = {"next_week": 7, "last_week": -7}.get(when, 0)
+        return _week_key(today + timedelta(days=offset))
+    offset = {"tomorrow": 1}.get(when, 0)
+    return (today + timedelta(days=offset)).isoformat()
 
 
 def _match_project(projects: list, name: str) -> Optional[dict]:
@@ -250,8 +261,7 @@ def resolve_tool_calls(tool_calls: Optional[list]) -> tuple:
         if name == "add_goal":
             kind = args.get("kind") if args.get("kind") in ("weekly", "daily") else "weekly"
             text = str(args.get("text", "")).strip()[:300]
-            key = str(args.get("key") or "").strip() or (
-                _week_key(date.today()) if kind == "weekly" else date.today().isoformat())
+            key = _resolve_when(kind, str(args.get("when") or ""))
             if not text:
                 problems.append(f"「{p['name']}」的目標內容是空的")
                 continue

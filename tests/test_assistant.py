@@ -238,3 +238,23 @@ def test_execute_reports_bad_key_and_requires_admin(client, goals_file):
     assert client.post("/api/assistant/execute", json={"actions": [
         {"type": "add_goal", "project_id": "p2", "kind": "weekly", "key": "2026-W49", "text": "x"}]},
         headers={"Authorization": "Bearer member"}).status_code == 403
+
+
+def test_when_is_resolved_by_server():
+    from datetime import date, timedelta
+    today = date.today()
+    wk = lambda d: f"{d.isocalendar()[0]}-W{d.isocalendar()[1]:02d}"
+    assert assistant._resolve_when("weekly", "") == wk(today)
+    assert assistant._resolve_when("weekly", "this_week") == wk(today)
+    assert assistant._resolve_when("weekly", "next_week") == wk(today + timedelta(days=7))
+    assert assistant._resolve_when("weekly", "last_week") == wk(today - timedelta(days=7))
+    assert assistant._resolve_when("daily", "today") == today.isoformat()
+    assert assistant._resolve_when("daily", "tomorrow") == (today + timedelta(days=1)).isoformat()
+
+
+def test_model_supplied_week_key_is_ignored(client, goals_file):
+    from datetime import date
+    y, w, _ = date.today().isocalendar()
+    client.reply = {"content": "", "tool_calls": [_tool("add_goal", project="DeviceHub", kind="weekly", text="x", key="2099-W01")]}
+    d = client.post("/api/assistant/ask", json={"question": "加本週目標 x"}, headers=ADMIN).json()
+    assert d["actions"][0]["key"] == f"{y}-W{w:02d}"
