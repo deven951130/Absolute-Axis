@@ -2466,3 +2466,6 @@ label.ios-row { cursor: pointer; }
 .ai-meta { font-size: 11px; margin-top: 3px; }
 .ai-form { display: flex; gap: 8px; margin-top: 12px; }
 .ai-form .t-input { flex: 1; margin: 0; }
+.ai-actions { margin: 0 0 10px; padding-left: 18px; }
+.ai-actions li { margin: 3px 0; }
+.ai-action-btns { display: flex; gap: 8px; }
