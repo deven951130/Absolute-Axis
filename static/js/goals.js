@@ -198,9 +198,12 @@ function _goalsRenderInbox() {
     sec.hidden = !items.length;
     const projects = window.goalsData.projects || [];
     list.replaceChildren(...items.map((item) => {
+        // 有候選專案（名稱同時像好幾個）時，候選排在最前面
+        const cands = item.candidates || [];
+        const ordered = [...projects.filter((p) => cands.includes(p.name)), ...projects.filter((p) => !cands.includes(p.name))];
         const select = h('select', { 'aria-label': '指定專案' },
-            h('option', { value: '', text: '選擇專案…' }),
-            ...projects.map((p) => h('option', { value: p.id, text: p.name })));
+            h('option', { value: '', text: cands.length ? `候選：${cands.join('、')}` : '選擇專案…' }),
+            ...ordered.map((p) => h('option', { value: p.id, text: p.name })));
         return h('div', { class: 'goals-inbox-item' },
             h('div', { class: 'goals-inbox-text' },
                 h('strong', { text: item.text }),

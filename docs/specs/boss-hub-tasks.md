@@ -41,6 +41,8 @@
    - 回傳的 ID 不在清單、`confidence` 低於 `BOSS_HUB_AI_MIN_CONFIDENCE`（預設 0.7）、連不到、逾時、輸出不是 JSON → 不歸類。
    - 成功時 `matched_by: "ai:<信心>"`。模型只選 ID，寫入由程式碼負責。
 3. 不歸類 → 放進「待歸類」（§5），**不猜、不建立新專案**。
+   - 名稱同時像好幾個專案（完全相同或部分比對對到多個，或模糊比對前幾名差距小於 0.1）時，
+     原因寫「對到多個專案（A、B）」，並把候選專案名稱記在 `candidates`；模型信心不足時原因後面也會附上候選。
 
 ## 4. 寫入專案目標
 
@@ -57,8 +59,8 @@
 ## 5. 待歸類（`boss_inbox`）
 
 - 存在 `project-goals.json` 的 `boss_inbox` 陣列（沒有項目時不存在這個 key），最多保留 200 筆。
-  每筆：`id`、`hub_title`、`text`、`detail`、`reason`、`week`、`created_at`、`created_by: "boss"`、`source: "boss-hub"`。
-- `GET /api/goals` 會一併回傳（管理員或排程 token 可讀）。專案目標頁在頂端顯示「待歸類任務」區塊。
+  每筆：`id`、`hub_title`、`text`、`detail`、`reason`、`candidates`（候選專案名稱，可能是空的）、`week`、`created_at`、`created_by: "boss"`、`source: "boss-hub"`。
+- `GET /api/goals` 會一併回傳（管理員或排程 token 可讀）。專案目標頁在頂端顯示「待歸類任務」區塊；有候選專案時，選單把候選排在最前面。
 - `POST /api/goals/boss-inbox/{id}/assign`（僅管理員），body `{"project_id": "..."}`：
   寫進該專案**指定當下的本週**每週目標（`matched_by: "manual:<管理員>"`），同步 Notion，成功後移出待歸類。
   專案不存在 → `404`；達上限 → `400`（項目留在待歸類）。
@@ -73,12 +75,15 @@
 | `NOTION_TOKEN` | Notion internal integration token（integration 需分享給「📁 專案」資料庫） |
 | `NOTION_PROJECTS_DB_ID` | 「📁 專案」資料庫 ID |
 | `NOTION_GOAL_PROPERTY` | 要追加的文字欄位，預設 `本週重點`（欄位型別需為 rich_text） |
+| `NOTION_PLACEHOLDER_TEXTS` | 占位文字，多個用 `|` 分隔，預設 `本週不排工作` |
 | `NOTION_PROJECT_MAP` | JSON：專案名稱或專案 ID → Notion 卡片 page id |
 | `NOTION_PROJECT_MAP_FILE` | 同上，改用 JSON 檔；預設 `app/notion-project-map.json`（不進 git，範本 `app/notion-project-map.example.json`） |
 
 - 對應卡片：先查對應設定；沒有時查詢資料庫，找標題欄（type 為 title 的欄位）正規化後與專案名稱相同的卡片，必須剛好一張。
 - **追加不覆蓋**：讀出欄位現有的 rich_text（保留樣式）→ 在最後加一段 `\n【W49｜老闆】<目標文字>` → 寫回。
   超過 Notion 的 100 段上限時不寫入、標記失敗。
+- **占位文字例外**：欄位**整段**（正規化後）等於占位文字（預設「本週不排工作」）時，視為沒有內容，新任務直接取代，
+  避免出現「本週不排工作」緊接著老闆任務的矛盾內容。欄位裡還有其他文字時一律追加，不刪任何字。
 - 使用 Notion 官方 REST API（`Notion-Version: 2022-06-28`），每個請求逾時 15 秒。
 - **失敗不影響發佈**：沒設定、找不到卡片、API 錯誤、連線失敗 → 伺服器目標照常寫入，目標標記
   `notion_sync: "failed"` 與 `notion_error`（不含 token）。專案目標頁顯示「Notion 未同步」，按一下可重試
@@ -90,9 +95,9 @@
 1. 暗號：明碼與雜湊兩種設定都能比對；未設定、空白、雜湊格式錯誤 → 停用；比對使用 `hmac.compare_digest`。
 2. 暗號正確 → 不建立委託、公開列表看不到、寫進本週目標（`created_by: boss`、`source: boss-hub`）；回應格式與一般發佈相同；訪客驗證錯誤相同。
 3. 暗號錯誤或未設定 → 一般委託。
-4. 歸類：完全／全形／部分／打錯字可比對；對到多個不猜；確定性成功時不呼叫模型；模型信心足夠才採用；
+4. 歸類：完全／全形／部分／打錯字可比對；對到多個不猜，原因列出候選專案（例如 Dream → Dream-Hammer、Dream-Frontline）；確定性成功時不呼叫模型；模型信心足夠才採用；
    信心不足、對不上、模型回清單外 ID、模型離線 → 待歸類，且不建立新專案。
 5. 待歸類：管理員指定後寫入並移出；可捨棄；非管理員 `403`。
 6. 同週同文字略過；本週 20 項上限 → 待歸類；過長需求截斷並保留 `detail`。
-7. Notion：追加不覆蓋（保留原內容與樣式）、對應設定優先於標題比對；API 失敗或連線失敗時伺服器目標仍寫入並標記未同步；可重試；一般目標不能重試。
+7. Notion：追加不覆蓋（保留原內容與樣式）、整段只有占位文字時取代、占位文字只是其中一部分時仍追加、對應設定優先於標題比對；API 失敗或連線失敗時伺服器目標仍寫入並標記未同步；可重試；一般目標不能重試。
 8. 暗號、預算、Notion token 不出現在 log、stdout、目標檔、資料庫；`.env.example` 的相關欄位都是空值。

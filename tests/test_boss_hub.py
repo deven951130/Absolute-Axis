@@ -82,7 +82,7 @@ def env(tmp_path, monkeypatch):
     e = Env()
     monkeypatch.setattr(goals, "GOALS_FILE", str(tmp_path / "project-goals.json"))
     for k in ("BOSS_TASK_CODE", "BOSS_TASK_CODE_SHA256", "NOTION_TOKEN", "NOTION_PROJECTS_DB_ID",
-              "NOTION_PROJECT_MAP", "NOTION_PROJECT_MAP_FILE", "NOTION_GOAL_PROPERTY"):
+              "NOTION_PROJECT_MAP", "NOTION_PROJECT_MAP_FILE", "NOTION_GOAL_PROPERTY", "NOTION_PLACEHOLDER_TEXTS"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(boss_hub, "DEFAULT_MAP_FILE", str(tmp_path / "no-map.json"))
     monkeypatch.setenv("BOSS_TASK_CODE", str(e.code))
@@ -294,6 +294,32 @@ def test_no_match_goes_to_inbox(env, capsys):
     _no_secret_anywhere(env, capsys)
 
 
+def test_ambiguous_name_lists_candidates(env):
+    _project(env, "Dream-Hammer")
+    _project(env, "Dream-Frontline")
+    _project(env, "OneiHub")
+    _post(env, "Dream", "角色優化繼續", env.code)
+    item = _data(env)["boss_inbox"][0]
+    assert item["reason"] == "對到多個專案（Dream-Hammer、Dream-Frontline）"
+    assert item["candidates"] == ["Dream-Hammer", "Dream-Frontline"]
+    # 模型信心不足時，原因也附上候選
+    env.model_reply = (_data(env)["projects"][0]["id"], 0.3)
+    _post(env, "Dream", "另一個任務", env.code)
+    item = _data(env)["boss_inbox"][1]
+    assert item["reason"] == "AI 信心不足（0.30）；對到多個專案（Dream-Hammer、Dream-Frontline）"
+
+
+def test_ambiguous_candidates_helper():
+    projects = [{"id": "h", "name": "Dream-Hammer"}, {"id": "f", "name": "Dream-Frontline"},
+                {"id": "o", "name": "OneiHub"}]
+    assert boss_hub.ambiguous_candidates("dream", projects) == ["Dream-Hammer", "Dream-Frontline"]
+    assert boss_hub.ambiguous_candidates("完全無關", projects) == []
+    assert boss_hub.ambiguous_candidates("Dream-Frontline", projects) == []
+    # 相似、但歸類會成功的名稱：對應到 Dream-Frontline，不是 Dream-Hammer
+    assert boss_hub.match_deterministic("Dream-Frontlin", projects)[0]["id"] == "f"
+    assert boss_hub.match_deterministic("dream frontline", projects)[0]["id"] == "f"
+
+
 def test_model_cannot_pick_unknown_id(monkeypatch):
     class R:
         status_code = 200
@@ -402,6 +428,29 @@ def test_notion_appends_without_overwriting(env, notion, capsys):
     out = capsys.readouterr()
     assert "secret_test_token" not in out.out + out.err
     assert all("secret_test_token" not in line for line in env.logs)
+
+
+def test_notion_placeholder_is_replaced(env, notion):
+    notion.prop = [{"type": "text", "text": {"content": " 本週不排工作 "}, "plain_text": " 本週不排工作 ", "annotations": {}}]
+    _project(env, "Absolute-Axis")
+    _post(env, "Absolute-Axis", "角色優化繼續", env.code)
+    assert len(notion.prop) == 1
+    assert notion.prop[0]["text"]["content"].startswith("【W") and notion.prop[0]["text"]["content"].endswith("｜老闆】角色優化繼續")
+    # 已經有任務了，再加一筆就是追加
+    _post(env, "Absolute-Axis", "第二個任務", env.code)
+    assert len(notion.prop) == 2 and notion.prop[1]["text"]["content"].startswith("\n【W")
+
+
+def test_notion_placeholder_only_when_whole_field(env, notion, monkeypatch):
+    text = "本週不排工作；下週再說"
+    notion.prop = [{"type": "text", "text": {"content": text}, "plain_text": text, "annotations": {}}]
+    _project(env, "Absolute-Axis")
+    _post(env, "Absolute-Axis", "任務", env.code)
+    assert notion.prop[0]["text"]["content"] == text and len(notion.prop) == 2  # 只是其中一部分 → 追加
+    monkeypatch.setenv("NOTION_PLACEHOLDER_TEXTS", "暫停|無")
+    notion.prop = [{"type": "text", "text": {"content": "暫停"}, "plain_text": "暫停", "annotations": {}}]
+    _post(env, "Absolute-Axis", "任務二", env.code)
+    assert len(notion.prop) == 1 and notion.prop[0]["text"]["content"].endswith("任務二")
 
 
 def test_notion_mapping_config_wins(env, notion, monkeypatch):

@@ -115,6 +115,26 @@ def match_deterministic(name: str, projects: List[dict]) -> Tuple[Optional[dict]
     return None, ""
 
 
+def ambiguous_candidates(name: str, projects: List[dict]) -> List[str]:
+    """比對不出唯一專案時，列出「同時像好幾個」的專案名稱（給待歸類原因用）；不是模稜兩可就回空 list。"""
+    n = normalize(name)
+    if not n:
+        return []
+    keyed = [(p, normalize(p.get("name", ""))) for p in projects]
+    keyed = [(p, k) for p, k in keyed if k]
+    for hits in ([p for p, k in keyed if k == n],
+                 [p for p, k in keyed if len(n) >= 2 and (n in k or (len(k) >= 2 and k in n))]):
+        if len(hits) > 1:
+            return [p["name"] for p in hits]
+    scored = sorted(((difflib.SequenceMatcher(None, n, k).ratio(), p) for p, k in keyed),
+                    key=lambda x: x[0], reverse=True)
+    if scored and scored[0][0] >= FUZZY_MIN:
+        close = [p["name"] for r, p in scored if r >= scored[0][0] - FUZZY_MARGIN]
+        if len(close) > 1:
+            return close
+    return []
+
+
 def _ollama_url() -> str:
     return os.getenv("AXIS_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 
@@ -168,19 +188,21 @@ def ask_model(name: str, text: str, projects: List[dict]) -> Tuple[Optional[str]
     return pid, max(0.0, min(1.0, conf))
 
 
-def classify(name: str, text: str, projects: List[dict]) -> Tuple[Optional[dict], str, Optional[str]]:
-    """回傳 (專案, 比對方式, 待歸類原因)。"""
+def classify(name: str, text: str, projects: List[dict]) -> Tuple[Optional[dict], str, Optional[str], List[str]]:
+    """回傳 (專案, 比對方式, 待歸類原因, 候選專案名稱)。"""
     if not projects:
-        return None, "", "目前沒有任何專案"
+        return None, "", "目前沒有任何專案", []
     p, how = match_deterministic(name, projects)
     if p:
-        return p, how, None
+        return p, how, None, []
     pid, conf = ask_model(name, text, projects)
     if pid and conf >= _min_confidence():
-        return next(x for x in projects if x["id"] == pid), f"ai:{conf:.2f}", None
+        return next(x for x in projects if x["id"] == pid), f"ai:{conf:.2f}", None, []
+    cands = ambiguous_candidates(name, projects)
+    many = f"對到多個專案（{'、'.join(cands)}）" if cands else ""
     if pid:
-        return None, "", f"AI 信心不足（{conf:.2f}）"
-    return None, "", "對不上任何專案"
+        return None, "", f"AI 信心不足（{conf:.2f}）" + (f"；{many}" if many else ""), cands
+    return None, "", many or "對不上任何專案", cands
 
 
 # ----------------- Notion -----------------
@@ -191,6 +213,19 @@ def _notion_config() -> Optional[dict]:
         return None
     return {"token": token, "db": db.replace("-", ""),
             "prop": os.getenv("NOTION_GOAL_PROPERTY", "").strip() or "本週重點"}
+
+
+DEFAULT_PLACEHOLDERS = "本週不排工作"
+
+
+def _placeholders() -> List[str]:
+    """欄位「整段」等於這些文字時視為空白，新任務直接取代（NOTION_PLACEHOLDER_TEXTS，用 | 分隔）。"""
+    raw = os.getenv("NOTION_PLACEHOLDER_TEXTS", "").strip() or DEFAULT_PLACEHOLDERS
+    return [normalize(x) for x in raw.split("|") if normalize(x)]
+
+
+def _plain(items: list) -> str:
+    return "".join(t.get("plain_text") or (t.get("text") or {}).get("content", "") for t in items)
 
 
 def _project_map() -> dict:
@@ -256,7 +291,8 @@ def _clean_rich_text(items: list) -> list:
 
 
 def notion_append(project: dict, line: str) -> None:
-    """在專案卡片的目標欄位（預設「本週重點」）最後追加一行；不覆蓋原內容。失敗丟 NotionError。"""
+    """在專案卡片的目標欄位（預設「本週重點」）最後追加一行；不覆蓋原內容。
+    例外：欄位整段只是占位文字（預設「本週不排工作」）時，直接以新任務取代。失敗丟 NotionError。"""
     cfg = _notion_config()
     if cfg is None:
         raise NotionError("Notion 未設定")
@@ -269,6 +305,8 @@ def notion_append(project: dict, line: str) -> None:
         if not prop or prop.get("type") != "rich_text":
             raise NotionError(f"專案卡片沒有文字欄位「{cfg['prop']}」")
         existing = _clean_rich_text(prop.get("rich_text", []))
+        if normalize(_plain(prop.get("rich_text", []))) in _placeholders():
+            existing = []
         text = ("\n" if existing else "") + line
         chunks = [text[i:i + NOTION_TEXT_CHUNK] for i in range(0, len(text), NOTION_TEXT_CHUNK)]
         new = existing + [{"type": "text", "text": {"content": c}} for c in chunks]
@@ -335,7 +373,8 @@ def add_to_project(goals_mod, project_id: str, text: str, detail: Optional[str],
     return p, None, None
 
 
-def _put_inbox(goals_mod, hub_title: str, text: str, detail: Optional[str], reason: str, week: str):
+def _put_inbox(goals_mod, hub_title: str, text: str, detail: Optional[str], reason: str, week: str,
+               candidates: Optional[List[str]] = None):
     data = goals_mod._load()
     inbox = data.setdefault("boss_inbox", [])
     inbox.append({
@@ -344,6 +383,7 @@ def _put_inbox(goals_mod, hub_title: str, text: str, detail: Optional[str], reas
         "text": text,
         "detail": detail,
         "reason": reason,
+        "candidates": candidates or [],
         "week": week,
         "created_at": _now(),
         "created_by": BOSS_ACTOR,
@@ -396,14 +436,14 @@ def process_boss_task(title: str, description: str) -> None:
         if not text:
             return
         projects = goals_mod._load().get("projects", [])
-        p, how, reason = classify(hub_title, text, projects)
+        p, how, reason, cands = classify(hub_title, text, projects)
         if p is not None:
             goal, err = write_and_sync(goals_mod, p["id"], text, detail, hub_title, how, week)
             if goal is not None or err is None:
                 return
             reason = err
         with goals_mod._LOCK:
-            _put_inbox(goals_mod, hub_title, text, detail, reason or "無法歸類", week)
+            _put_inbox(goals_mod, hub_title, text, detail, reason or "無法歸類", week, cands)
         goals_mod.log_event(BOSS_ACTOR, f"GOALS: Boss task waiting for manual assignment ({reason})")
     except Exception as e:
         # 不印出例外內容（可能帶有請求資料）
