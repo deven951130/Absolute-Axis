@@ -74,3 +74,5 @@ app/project-goals.json
 app/project-goals.json.tmp
 scripts/goals_sync.local.json
 scripts/.goals_sync_out/
+# 專案 → Notion 卡片對應（本機設定）
+app/notion-project-map.json

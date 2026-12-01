@@ -155,6 +155,65 @@ async function _goalsDeleteProject(p) {
     } catch (_) { /* 已提示 */ }
 }
 
+// ----------------- 接案中樞的老闆任務（docs/specs/boss-hub-tasks.md） -----------------
+async function _goalsNotionRetry(pid, gid) {
+    try {
+        const r = await _goalsApi('POST', `/api/goals/projects/${pid}/goals/${gid}/notion-sync`);
+        toastText(r.notion_sync === 'synced' ? '已同步到 Notion' : `Notion 未同步：${r.notion_error || '未知原因'}`,
+            r.notion_sync === 'synced' ? 'success' : 'error');
+        loadGoals();
+    } catch (_) { /* 已提示 */ }
+}
+
+function _goalsBossBadges(pid, g) {
+    if (g.source !== 'boss-hub') return [];
+    const out = [h('span', { class: 'pill info goals-auto', text: '老闆', title: `接案中樞：${g.hub_title || ''}` })];
+    if (g.notion_sync !== 'synced') {
+        out.push(h('button', { type: 'button', class: 'pill warn goals-auto goals-notion',
+            text: 'Notion 未同步', title: `${g.notion_error || '等待同步'}（按一下重試）`,
+            onclick: () => _goalsNotionRetry(pid, g.id) }));
+    }
+    return out;
+}
+
+async function _goalsInboxAssign(item, select) {
+    if (!select.value) { toastText('請先選擇專案', 'error'); return; }
+    try {
+        const r = await _goalsApi('POST', `/api/goals/boss-inbox/${item.id}/assign`, { project_id: select.value });
+        toastText(r.skipped ? '這個專案本週已有相同目標' : '已加入本週目標', 'success');
+        loadGoals();
+    } catch (_) { /* 已提示 */ }
+}
+
+async function _goalsInboxDismiss(item) {
+    if (!(await axisAsk({ title: '捨棄這筆待歸類任務？', message: item.text, ok: '捨棄', danger: true }))) return;
+    try { await _goalsApi('DELETE', `/api/goals/boss-inbox/${item.id}`); loadGoals(); } catch (_) { /* 已提示 */ }
+}
+
+function _goalsRenderInbox() {
+    const sec = document.getElementById('goals-inbox');
+    const list = document.getElementById('goals-inbox-list');
+    if (!sec || !list) return;
+    const items = window.goalsData.boss_inbox || [];
+    sec.hidden = !items.length;
+    const projects = window.goalsData.projects || [];
+    list.replaceChildren(...items.map((item) => {
+        // 有候選專案（名稱同時像好幾個）時，候選排在最前面
+        const cands = item.candidates || [];
+        const ordered = [...projects.filter((p) => cands.includes(p.name)), ...projects.filter((p) => !cands.includes(p.name))];
+        const select = h('select', { 'aria-label': '指定專案' },
+            h('option', { value: '', text: cands.length ? `候選：${cands.join('、')}` : '選擇專案…' }),
+            ...ordered.map((p) => h('option', { value: p.id, text: p.name })));
+        return h('div', { class: 'goals-inbox-item' },
+            h('div', { class: 'goals-inbox-text' },
+                h('strong', { text: item.text }),
+                h('span', { class: 'w-muted', text: `名稱「${item.hub_title || '—'}」· ${item.reason || ''} · ${shortTime(item.created_at)}` })),
+            h('div', { class: 'goals-add-row' }, select,
+                h('button', { type: 'button', class: 'btn btn-primary btn-sm', text: '加入本週', onclick: () => _goalsInboxAssign(item, select) }),
+                h('button', { type: 'button', class: 'btn btn-outline btn-sm goals-danger', text: '捨棄', onclick: () => _goalsInboxDismiss(item) })));
+    }));
+}
+
 // ----------------- 畫面 -----------------
 function _goalsItem(pid, g) {
     const byClaude = g.done && g.done_by === 'claude-sync';
@@ -164,6 +223,7 @@ function _goalsItem(pid, g) {
         box,
         h('span', { class: 'goals-text', text: g.text, title: '雙擊修改', ondblclick: () => _goalsEdit(pid, g) }),
         byClaude ? h('span', { class: 'pill info goals-auto', text: '自動', title: g.note || '由每日同步依進度自動勾選' }) : null,
+        ..._goalsBossBadges(pid, g),
         h('button', { type: 'button', class: 'goals-x', 'aria-label': '刪除目標', text: '×', onclick: () => _goalsDelete(pid, g) }));
 }
 
@@ -258,6 +318,8 @@ function renderGoals() {
 
     const sync = window.goalsData.last_sync;
     document.getElementById('goals-sync-status').textContent = sync ? `上次同步 ${shortTime(sync.at)}` : '尚未同步';
+
+    _goalsRenderInbox();
 
     const projects = (window.goalsData.projects || []).filter((p) => (p.status || 'active') === _goalsTab);
     if (!projects.length) {

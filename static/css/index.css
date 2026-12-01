@@ -2438,6 +2438,14 @@ label.ios-row { cursor: pointer; }
 .goals-days { display: flex; flex-direction: column; gap: 6px; }
 .goals-day { border-radius: 12px; background: var(--surface-2); padding: 0 10px; }
 .goals-day.is-today { box-shadow: inset 0 0 0 1px var(--accent-color); }
+.goals-inbox { position: static; margin-bottom: 18px; }
+.goals-inbox[hidden] { display: none; }
+.goals-inbox-list { display: flex; flex-direction: column; gap: 12px; }
+.goals-inbox-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.goals-inbox-text { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.goals-inbox-text span { font-size: 12px; }
+.goals-inbox-item select { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--fill-2); color: var(--text-main); font: inherit; font-size: 13px; }
+.goals-notion { border: 0; cursor: pointer; font: inherit; }
 .goals-day summary { list-style: none; display: flex; justify-content: space-between; align-items: center; height: 38px; font-size: 13px; font-weight: 500; cursor: pointer; }
 .goals-day summary::-webkit-details-marker { display: none; }
 .goals-day[open] { padding-bottom: 10px; }

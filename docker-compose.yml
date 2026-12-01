@@ -40,6 +40,19 @@ services:
       - AXIS_AI_DEEP_MODEL=${AXIS_AI_DEEP_MODEL:-qwen2.5:7b}
       # 模型常駐時間（-1＝永久，不會閒置 5 分鐘後被卸載）
       - AXIS_AI_KEEP_ALIVE=${AXIS_AI_KEEP_ALIVE:--1}
+      # 接案中樞的老闆任務（docs/specs/boss-hub-tasks.md）：暗號只放 .env，留空＝停用
+      - BOSS_TASK_CODE_SHA256=${BOSS_TASK_CODE_SHA256:-}
+      - BOSS_TASK_CODE=${BOSS_TASK_CODE:-}
+      - BOSS_HUB_AI_MODEL=${BOSS_HUB_AI_MODEL:-}
+      - BOSS_HUB_AI_MIN_CONFIDENCE=${BOSS_HUB_AI_MIN_CONFIDENCE:-0.7}
+      - BOSS_HUB_AI_TIMEOUT=${BOSS_HUB_AI_TIMEOUT:-120}
+      # 老闆任務同步到 Notion「📁 專案」資料庫（留空＝不同步，只寫伺服器）
+      - NOTION_TOKEN=${NOTION_TOKEN:-}
+      - NOTION_PROJECTS_DB_ID=${NOTION_PROJECTS_DB_ID:-}
+      - NOTION_GOAL_PROPERTY=${NOTION_GOAL_PROPERTY:-}
+      - NOTION_PLACEHOLDER_TEXTS=${NOTION_PLACEHOLDER_TEXTS:-}
+      - NOTION_PROJECT_MAP=${NOTION_PROJECT_MAP:-}
+      - NOTION_PROJECT_MAP_FILE=${NOTION_PROJECT_MAP_FILE:-}
       # 必填、不得有預設值：預設值寫在 repo 裡等於公開，任何人都能偽造管理員登入
       - AXIS_JWT_SECRET=${AXIS_JWT_SECRET:?請在 .env 設定 AXIS_JWT_SECRET，產生方式見 .env.example}
       # 資料庫裡還沒有任何管理員時，用這組帳密建立第一個管理員（帳號預設 admin）；密碼沒有預設值

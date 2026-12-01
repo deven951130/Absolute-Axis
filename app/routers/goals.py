@@ -6,9 +6,11 @@
 - 人員操作：僅 Administrator（JWT）
 - 排程任務（Claude 每日同步）：以 X-Goals-Token 標頭驗證，token 來自環境變數 AXIS_GOALS_TOKEN
   排程 token 可以：讀取、推送每日進度、匯入每週目標（只新增，見 docs/specs/goals-weekly-import.md）
+- 接案中樞的老闆任務（docs/specs/boss-hub-tasks.md）：歸類不出專案的放在 boss_inbox（待歸類），由管理員手動指定
 """
 import os
 import re
+import sys
 import json
 import uuid
 import hmac
@@ -311,6 +313,41 @@ def delete_goal(pid: str, gid: str, user: dict = Depends(require_admin)):
 
 
 # ----------------- 每週目標匯入（排程任務 / 手動） -----------------
+def append_weekly_goals(p: dict, week: str, texts: List[str], actor: str, source: str,
+                        extra: Optional[dict] = None) -> tuple:
+    """
+    只新增每週目標（weekly-import 與接案中樞的老闆任務共用，規格 goals-weekly-import.md §4）：
+    同專案同週文字相同者略過；新目標一律 done=False，記錄 created_by／source。
+    呼叫端需持有 _LOCK 並自行 _save。回傳 (新增的目標 list, 略過數)。
+    """
+    _ensure_shape(p)
+    existing = p["weekly_goals"].get(week, [])
+    seen = {g.get("text", "").strip() for g in existing}
+    new_goals, skipped = [], 0
+    for text in texts:
+        if text in seen:
+            skipped += 1
+            continue
+        seen.add(text)
+        goal = {
+            "id": _new_id(),
+            "text": text,
+            "done": False,
+            "done_at": None,
+            "done_by": None,
+            "note": "",
+            "created_at": _now(),
+            "created_by": actor,
+            "source": source,
+        }
+        if extra:
+            goal.update(extra)
+        new_goals.append(goal)
+    if new_goals:
+        p["weekly_goals"].setdefault(week, []).extend(new_goals)
+    return new_goals, skipped
+
+
 def _match_project(data: dict, ref: WeeklyImportProject) -> Optional[dict]:
     pid = (ref.project_id or "").strip()
     if pid:
@@ -335,28 +372,7 @@ def weekly_import(req: WeeklyImport, actor: str = Depends(require_actor)):
             if p is None:
                 not_found.append({"name": ref.name, "project_id": ref.project_id})
                 continue
-            _ensure_shape(p)
-            existing = p["weekly_goals"].get(req.week, [])
-            seen = {g.get("text", "").strip() for g in existing}
-            new_goals, skipped = [], 0
-            for text in ref.goals:
-                if text in seen:
-                    skipped += 1
-                    continue
-                seen.add(text)
-                new_goals.append({
-                    "id": _new_id(),
-                    "text": text,
-                    "done": False,
-                    "done_at": None,
-                    "done_by": None,
-                    "note": "",
-                    "created_at": _now(),
-                    "created_by": actor,
-                    "source": req.source,
-                })
-            if new_goals:
-                p["weekly_goals"].setdefault(req.week, []).extend(new_goals)
+            new_goals, skipped = append_weekly_goals(p, req.week, ref.goals, actor, req.source)
             added_total += len(new_goals)
             skipped_total += skipped
             results.append({"project_id": p["id"], "name": p["name"], "added": len(new_goals), "skipped": skipped})
@@ -371,6 +387,71 @@ def weekly_import(req: WeeklyImport, actor: str = Depends(require_actor)):
         "not_found": not_found,
         "results": results,
     }
+
+
+# ----------------- 老闆任務：待歸類（docs/specs/boss-hub-tasks.md） -----------------
+class InboxAssign(BaseModel):
+    project_id: str = Field(..., min_length=1, max_length=40)
+
+
+def _find_inbox(data: dict, iid: str) -> dict:
+    for item in data.get("boss_inbox", []):
+        if item["id"] == iid:
+            return item
+    raise HTTPException(status_code=404, detail="找不到這筆待歸類任務")
+
+
+def _drop_inbox(iid: str):
+    with _LOCK:
+        data = _load()
+        data["boss_inbox"] = [x for x in data.get("boss_inbox", []) if x["id"] != iid]
+        if not data["boss_inbox"]:
+            del data["boss_inbox"]
+        _save(data)
+
+
+@router.post("/boss-inbox/{iid}/assign")
+def assign_boss_task(iid: str, req: InboxAssign, user: dict = Depends(require_admin)):
+    """把待歸類的老闆任務指定到專案：寫進該專案「本週」的每週目標，再同步 Notion。"""
+    from app import boss_hub
+    with _LOCK:
+        data = _load()
+        item = dict(_find_inbox(data, iid))
+        _find_project(data, req.project_id)
+    week = boss_hub.week_key()
+    goal, err = boss_hub.write_and_sync(sys.modules[__name__], req.project_id, item["text"], item.get("detail"),
+                                        item.get("hub_title", ""), f"manual:{user['username']}", week)
+    if err:
+        raise HTTPException(status_code=400, detail=err)
+    _drop_inbox(iid)
+    return {"status": "ok", "week": week, "goal": goal, "skipped": goal is None}
+
+
+@router.delete("/boss-inbox/{iid}")
+def dismiss_boss_task(iid: str, user: dict = Depends(require_admin)):
+    with _LOCK:
+        _find_inbox(_load(), iid)
+    _drop_inbox(iid)
+    log_event(user["username"], "GOALS: Dismissed a boss task from the inbox")
+    return {"status": "ok"}
+
+
+@router.post("/projects/{pid}/goals/{gid}/notion-sync")
+def retry_notion_sync(pid: str, gid: str, user: dict = Depends(require_admin)):
+    """重新把老闆任務同步到 Notion（只限 source=boss-hub 且尚未同步的目標）。"""
+    from app import boss_hub
+    with _LOCK:
+        data = _load()
+        p = _find_project(data, pid)
+        bucket, key, _, g = _find_goal(p, gid)
+        if g.get("source") != boss_hub.BOSS_SOURCE or bucket != "weekly_goals":
+            raise HTTPException(status_code=400, detail="只有接案中樞的老闆任務可以同步到 Notion")
+        if g.get("notion_sync") == "synced":
+            return {"status": "ok", "notion_sync": "synced"}
+        p, g = dict(p), dict(g)
+    status = boss_hub.sync_goal_to_notion(p, g, key)
+    boss_hub._set_goal_fields(sys.modules[__name__], pid, gid, status)
+    return dict(status, status="ok")
 
 
 # ----------------- 進度同步（排程任務 / 手動） -----------------
