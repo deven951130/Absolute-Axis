@@ -1,3 +1,13 @@
+### [V62] - 2026-12-01 更新日誌
+
+#### 接案中樞：老闆任務直接寫進專案目標並同步 Notion
+- **[新增] 老闆任務**（`app/boss_hub.py`、`app/routers/gigs.py`）：發佈案件時「預算」等於伺服器設定的暗號，就不建立委託案件，改在背景把「需求」寫進專案本週的每週目標（`created_by: boss`、`source: boss-hub`）。回應與一般發佈相同，公開列表看不到；暗號只從 `.env` 讀（建議存 SHA-256），常數時間比較，預算值不存、不記 log。規格見 `docs/specs/boss-hub-tasks.md`。
+- **[新增] 自動歸類**：「名稱」先用正規化後的完全／部分／模糊比對對應專案，比對不出來才問本機 Ollama（只能回清單中的專案 ID）；信心不足或對不上就放進「待歸類」，不猜、不建立新專案。
+- **[新增] 專案目標頁「待歸類任務」**：管理員選專案後加入本週目標；老闆任務顯示「老闆」標籤，Notion 沒同步的顯示「Notion 未同步」（可按一下重試）。
+- **[新增] Notion 同步**：用官方 API 把目標追加到「📁 專案」資料庫對應卡片的「本週重點」（不覆蓋）；沒設定或失敗不影響伺服器寫入。
+- **[重構] `goals.append_weekly_goals`**：weekly-import 的寫入邏輯抽成共用函式，行為不變。
+- **[設定] 新環境變數**：`BOSS_TASK_CODE_SHA256`／`BOSS_TASK_CODE`、`BOSS_HUB_AI_*`、`NOTION_TOKEN`、`NOTION_PROJECTS_DB_ID`、`NOTION_GOAL_PROPERTY`、`NOTION_PROJECT_MAP`／`NOTION_PROJECT_MAP_FILE`；已加入 `docker-compose.yml` 與 `.env.example`（只有空欄位）。
+
 ### [V61] - 2026-11-29 更新日誌
 
 #### 專案目標：排程 token 可匯入每週目標

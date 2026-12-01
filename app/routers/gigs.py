@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import List
@@ -6,6 +7,7 @@ from typing import List
 from app.database import get_db, Gig
 from app.models import GigCreate, GigReject
 from app.utils import get_current_user_obj, get_current_user_obj_optional, log_event
+from app import boss_hub
 
 router = APIRouter(prefix="/api/gigs", tags=["gigs"])
 
@@ -29,14 +31,22 @@ def list_gigs(db: Session = Depends(get_db)):
     return res
 
 @router.post("")
-def create_gig(req: GigCreate, user: dict = Depends(get_current_user_obj_optional), db: Session = Depends(get_db)):
+def create_gig(req: GigCreate, background_tasks: BackgroundTasks,
+               user: dict = Depends(get_current_user_obj_optional), db: Session = Depends(get_db)):
     creator_name = "Guest"
     if user:
         creator_name = user["username"]
     else:
         if not req.contact or not req.contact.strip():
             raise HTTPException(status_code=400, detail="未登入訪客必須提供聯絡方式")
-            
+
+    # 老闆任務（docs/specs/boss-hub-tasks.md）：預算等於伺服器設定的暗號 → 不建立委託案件，
+    # 在背景把需求寫成專案本週目標。回應與一般發佈相同；預算值不存、不記 log。
+    if boss_hub.is_boss_code(req.budget):
+        background_tasks.add_task(boss_hub.process_boss_task, req.title, req.description)
+        next_id = (db.query(func.max(Gig.id)).scalar() or 0) + 1
+        return {"status": "ok", "id": next_id}
+
     new_gig = Gig(
         title=req.title,
         description=req.description,
