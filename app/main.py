@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app.config import BASE_PATH, ALLOWED_ORIGINS
 from app.database import engine, Base
 from app.utils import init_db_user
-from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant
+from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy
 
 app = FastAPI(title="Absolute Axis Server")
 
@@ -86,6 +86,7 @@ app.include_router(github_repos.router)
 app.include_router(devicehub.router)
 app.include_router(goals.router)
 app.include_router(assistant.router)
+app.include_router(deploy.router)
 
 
 # ----------------- 靜態與首頁路由 -----------------
