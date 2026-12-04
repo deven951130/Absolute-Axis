@@ -1,0 +1,4 @@
+# 測試用相依（自動部署的測試閘門會安裝；正式映像不裝）
+-r requirements.txt
+pytest
+httpx

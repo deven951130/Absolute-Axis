@@ -7,6 +7,8 @@
             </div>
             <button type="button" class="btn btn-primary" onclick="document.getElementById('modal-create-user').style.display='flex'">＋ 新增成員</button>
         </div>
+        <!-- 自動部署狀態（docs/specs/auto-deploy.md 第 6 節；admin.js 以 textContent 填入） -->
+        <div id="admin-deploy-status" class="ios-list" aria-live="polite"></div>
         <div class="seg page-seg" role="group" aria-label="依狀態篩選">
             <button type="button" class="admin-tab" data-filter="all" aria-pressed="true" onclick="filterUsers('all', this)">全部</button>
             <button type="button" class="admin-tab" data-filter="Pending" aria-pressed="false" onclick="filterUsers('Pending', this)">等待中<span id="admin-pending-count" class="seg-count" hidden></span></button>

@@ -1,0 +1,11 @@
+# 每 5 分鐘檢查一次 origin/main（docs/specs/auto-deploy.md）
+[Unit]
+Description=Absolute-Axis auto deploy every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

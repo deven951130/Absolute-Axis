@@ -1,3 +1,11 @@
+### [V64] - 2026-12-04 更新日誌
+
+#### 合併到 main 後自動部署
+- **[新增] `scripts/auto_deploy.py`**：主機 systemd timer 每 5 分鐘檢查 `origin/main`；有新 commit 時先在乾淨工作樹（不含 `.env`）建映像跑全套測試，**通過才** `git merge --ff-only` 並 `docker compose up -d --build axis-server`；重啟或健康檢查失敗就 `git reset --keep` 回到舊 commit 重啟舊版。伺服器有未提交修改、版本分岔、連不到 GitHub 時只留紀錄不動作；同一個失敗的 commit 不重試。規格見 `docs/specs/auto-deploy.md`。
+- **[新增] `deploy/`**：`axis-auto-deploy.service`／`.timer` 與啟用步驟 `deploy/README.md`（需老闆在伺服器上安裝）。
+- **[新增] `GET /api/admin/deploy-status`**（`app/routers/deploy.py`，僅管理員）與「帳號管理」頁上方的最後部署 commit／時間。紀錄在伺服器本機 `.deploy/`（已加入 `.gitignore`）。
+- **[新增] `requirements-dev.txt`**：測試用相依（pytest、httpx），測試閘門使用；正式映像不變。
+
 ### [V62] - 2026-12-01 更新日誌
 
 #### 接案中樞：老闆任務直接寫進專案目標並同步 Notion
