@@ -1,0 +1,15 @@
+# Absolute-Axis 自動部署（docs/specs/auto-deploy.md）
+# 安裝步驟見 deploy/README.md。REPO_DIR 與 User 要改成伺服器上的實際值。
+[Unit]
+Description=Absolute-Axis auto deploy (origin/main)
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# 儲存庫所在使用者（要能執行 git 與 docker）
+User=REPLACE_WITH_USER
+Environment=REPO_DIR=/REPLACE/WITH/Absolute-Axis
+WorkingDirectory=/REPLACE/WITH/Absolute-Axis
+ExecStart=/usr/bin/env python3 ${REPO_DIR}/scripts/auto_deploy.py --repo ${REPO_DIR}
+TimeoutStartSec=3600

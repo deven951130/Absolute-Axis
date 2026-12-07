@@ -7,8 +7,56 @@ async function loadUsers() {
     if (!res.ok) return;
     window.allUsersCache = await res.json();
     renderUsers();
+    loadDeployStatus();
 }
 window.loadUsers = loadUsers;
+
+// 自動部署狀態（docs/specs/auto-deploy.md 第 6 節）：commit 標題來自 git，一律 textContent
+const _DEPLOY_RESULT = {
+    deployed: ['ok', '部署成功'], tests_failed: ['bad', '測試失敗，未部署'],
+    deploy_failed_rolled_back: ['warn', '啟動失敗，已回到舊版'], rollback_failed: ['bad', '回退失敗，需要人工處理'],
+    update_failed: ['bad', '更新失敗'], dirty_worktree: ['warn', '伺服器有未提交修改，已暫停'],
+    not_fast_forward: ['warn', '伺服器版本分岔，已暫停'], fetch_failed: ['warn', '連不到 GitHub'],
+};
+
+function _fmtDeployTime(iso) {
+    const d = iso ? new Date(iso) : null;
+    return d && !isNaN(d) ? d.toLocaleString('zh-TW', { hour12: false }) : '—';
+}
+
+async function loadDeployStatus() {
+    const box = document.getElementById('admin-deploy-status');
+    if (!box) return;
+    let data = null;
+    try {
+        const res = await authFetch('/api/admin/deploy-status');
+        if (res.ok) data = await res.json();
+    } catch (e) { data = null; }
+    if (!data) { box.replaceChildren(); return; }
+    const rows = [];
+    if (!data.enabled) {
+        rows.push(h('div', { class: 'ios-row static' }, h('span', { class: 'ios-label ios-muted', text: '自動部署未啟用' })));
+    } else {
+        const c = data.last_deployed_commit;
+        rows.push(h('div', { class: 'ios-row static' },
+            h('span', { class: 'row-main' },
+                h('b', { text: '最後部署' }),
+                h('span', { text: c ? `${c.slice(0, 7)} ${data.last_deployed_subject || ''}`.trim() : '尚未自動部署過' })),
+            h('span', { class: 'ios-muted', text: _fmtDeployTime(data.last_deployed_at) })));
+        const a = data.last_attempt;
+        if (a && a.result !== 'deployed') {
+            const [tone, label] = _DEPLOY_RESULT[a.result] || ['muted', a.result];
+            rows.push(h('div', { class: 'ios-row static' },
+                h('span', { class: 'row-main' },
+                    h('b', { text: '最近一次嘗試' }),
+                    h('span', { text: `${(a.commit || '').slice(0, 7)} ${a.subject || ''}`.trim() || '—' })),
+                h('span', { class: `pill ${tone}`, text: label }),
+                h('span', { class: 'ios-muted', text: _fmtDeployTime(a.at) })));
+        }
+    }
+    box.replaceChildren(...rows);
+}
+window.loadDeployStatus = loadDeployStatus;
 
 const _ADMIN_STATUS = {
     Approved: ['ok', '已核准'], Pending: ['warn', '等待中'], Rejected: ['bad', '已拒絕'],

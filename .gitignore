@@ -76,3 +76,6 @@ scripts/goals_sync.local.json
 scripts/.goals_sync_out/
 # 專案 → Notion 卡片對應（本機設定）
 app/notion-project-map.json
+
+# 自動部署紀錄與鎖（伺服器本機，docs/specs/auto-deploy.md）
+.deploy/
