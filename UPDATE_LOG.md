@@ -6,6 +6,13 @@
 - **[新增] `GET /api/admin/deploy-status`**（`app/routers/deploy.py`，僅管理員）與「帳號管理」頁上方的最後部署 commit／時間。紀錄在伺服器本機 `.deploy/`（已加入 `.gitignore`）。
 - **[新增] `requirements-dev.txt`**：測試用相依（pytest、httpx），測試閘門使用；正式映像不變。
 
+### [V63] - 2026-12-04 更新日誌
+
+#### 密碼雜湊改直接用 bcrypt，移除 passlib
+- **[修正] `app/utils.py`**：`get_password_hash`／`verify_password` 改直接呼叫 `bcrypt`，不再經過 passlib 1.7.4（passlib 已停止維護，與 bcrypt 4.1 以上不相容）。密碼以 UTF-8 bytes 截到 72 bytes（與舊行為相同），既有 `$2b$` 雜湊不用重設即可登入；雜湊格式錯誤時回傳密碼錯誤，不回 500。
+- **[相依] `requirements.txt`**：移除 `passlib[bcrypt]`，`bcrypt==3.2.0` 不變。
+- **[測試] `tests/test_password_hash.py`**：雜湊往返、超過 72 bytes 的中文密碼、舊雜湊相容、格式錯誤的雜湊。
+
 ### [V62] - 2026-12-01 更新日誌
 
 #### 接案中樞：老闆任務直接寫進專案目標並同步 Notion
