@@ -4,7 +4,6 @@ pydantic==2.10.3
 psutil==6.1.1
 python-multipart==0.0.20
 sqlalchemy==2.0.28
-passlib[bcrypt]==1.7.4
 bcrypt==3.2.0
 PyJWT==2.8.0
 docker==7.1.0

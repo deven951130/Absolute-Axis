@@ -3,21 +3,31 @@ from datetime import datetime, timedelta
 from typing import Optional
 from fastapi import HTTPException, Header, Depends
 import jwt
-from passlib.context import CryptContext
+import bcrypt
 from sqlalchemy.orm import Session
 
 from app.config import NAS_ROOT, JWT_SECRET, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES
 from app.database import get_db, User, AuditLog, SessionLocal
 
 # Password Hashing
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# 直接用 bcrypt，不經 passlib：passlib 1.7.4 在 bcrypt>=4.1 會讀不到版本、
+# 啟動自我檢查時丟 ValueError（bcrypt 5 拒絕超過 72 bytes），導致雜湊失敗。
+# 舊 passlib 產生的 $2b$ 雜湊格式相同，可以直接驗證。
+_BCRYPT_MAX_BYTES = 72
+
+def _password_bytes(password: str) -> bytes:
+    # bcrypt 只看前 72 bytes；以 bytes 截斷（和 passlib 舊行為一致），避免新版 bcrypt 丟錯造成 500
+    return password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
 
 def verify_password(plain_password, hashed_password):
-    # Truncate to 72 bytes to avoid bcrypt limit and prevent 500 status
-    return pwd_context.verify(plain_password[:72], hashed_password)
+    try:
+        return bcrypt.checkpw(_password_bytes(plain_password), hashed_password.encode("utf-8"))
+    except (ValueError, TypeError, AttributeError):
+        # 雜湊格式不對（例如空值或非 bcrypt）：當作密碼錯誤，不回 500
+        return False
 
 def get_password_hash(password):
-    return pwd_context.hash(password[:72])
+    return bcrypt.hashpw(_password_bytes(password), bcrypt.gensalt()).decode("ascii")
 
 # JWT Auth
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
