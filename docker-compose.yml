@@ -40,6 +40,11 @@ services:
       - AXIS_AI_DEEP_MODEL=${AXIS_AI_DEEP_MODEL:-qwen2.5:7b}
       # 模型常駐時間（-1＝永久，不會閒置 5 分鐘後被卸載）
       - AXIS_AI_KEEP_ALIVE=${AXIS_AI_KEEP_ALIVE:--1}
+      # 每位使用者每分鐘最多提問次數（0＝不限）
+      - AXIS_AI_RATE_PER_MIN=${AXIS_AI_RATE_PER_MIN:-10}
+      # 資料中心唯讀資料夾（容器內路徑，留空＝不讀）；掛載方式見 docs/specs/core-assistant.md 第 7 節
+      - AXIS_AI_DATACENTER_DIR=${AXIS_AI_DATACENTER_DIR:-}
+      - AXIS_AI_DATACENTER_MAX_CHARS=${AXIS_AI_DATACENTER_MAX_CHARS:-1200}
       # 接案中樞的老闆任務（docs/specs/boss-hub-tasks.md）：暗號只放 .env，留空＝停用
       - BOSS_TASK_CODE_SHA256=${BOSS_TASK_CODE_SHA256:-}
       - BOSS_TASK_CODE=${BOSS_TASK_CODE:-}
