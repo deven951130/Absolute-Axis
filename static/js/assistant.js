@@ -61,7 +61,7 @@ async function assistantSend(ev) {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : `HTTP ${r.status}`);
         pending.remove();
-        const lane = d.lane === 'deep' ? '營運／專案' : '伺服器狀態';
+        const lane = d.escalated ? '小模型答不出，改問大模型' : (d.lane === 'deep' ? '營運／專案' : '伺服器狀態');
         _aiBubble('assistant', d.answer, `${d.model} · ${lane} · ${d.elapsed}s`);
         if (d.actions && d.actions.length) _aiActionCard(d.actions);
         _aiHistory.push({ role: 'user', content: q }, { role: 'assistant', content: d.answer.slice(0, 4000) });
