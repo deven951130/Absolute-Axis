@@ -4,10 +4,10 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import List
 
-from app.database import get_db, Gig
+from app.database import get_db, Gig, GigNotification
 from app.models import GigCreate, GigReject
-from app.utils import get_current_user_obj, get_current_user_obj_optional, log_event
-from app import boss_hub
+from app.utils import get_current_user_obj, get_current_user_obj_optional, require_admin, log_event
+from app import boss_hub, gig_notify
 
 router = APIRouter(prefix="/api/gigs", tags=["gigs"])
 
@@ -37,8 +37,11 @@ def create_gig(req: GigCreate, background_tasks: BackgroundTasks,
     if user:
         creator_name = user["username"]
     else:
-        if not req.contact or not req.contact.strip():
-            raise HTTPException(status_code=400, detail="未登入訪客必須提供聯絡方式")
+        # 訪客必須留 Email（只用來通知案件結果，不公開；docs/specs/gig-notify.md §4）。
+        # 驗證放在老闆暗號判斷之前，兩種發佈被擋的回應相同（boss-hub-tasks.md §2.1）。
+        email = (req.contact_email or "").strip()
+        if not gig_notify.valid_email(email):
+            raise HTTPException(status_code=400, detail="未登入訪客必須提供有效的 Email（只用來通知案件結果）")
 
     # 老闆任務（docs/specs/boss-hub-tasks.md）：預算等於伺服器設定的暗號 → 不建立委託案件，
     # 在背景把需求寫成專案本週目標。回應與一般發佈相同；預算值不存、不記 log。
@@ -52,14 +55,15 @@ def create_gig(req: GigCreate, background_tasks: BackgroundTasks,
         description=req.description,
         budget=req.budget,
         creator=creator_name,
-        contact=req.contact if not user else None,
+        contact=((req.contact or "").strip()[:100] or None) if not user else None,
+        contact_email=(req.contact_email or "").strip() if not user else None,
         status="Open"
     )
     db.add(new_gig)
     db.commit()
     db.refresh(new_gig)
     
-    log_name = user["username"] if user else f"Guest ({req.contact})"
+    log_name = user["username"] if user else "Guest"
     log_event(log_name, f"GIG: Published a new gig [{req.title}] with budget {req.budget}")
     return {"status": "ok", "id": new_gig.id}
 
@@ -80,6 +84,7 @@ def accept_gig(id: int, user: dict = Depends(get_current_user_obj), db: Session 
     db.commit()
     
     log_event(user["username"], f"GIG: Accepted gig [{gig.title}] published by {gig.creator}")
+    gig_notify.notify_creator(db, gig, "accepted")
     return {"status": "ok"}
 
 @router.post("/{id}/complete")
@@ -99,6 +104,8 @@ def complete_gig(id: int, user: dict = Depends(get_current_user_obj), db: Sessio
     db.commit()
     
     log_event(user["username"], f"GIG: Completed gig [{gig.title}]")
+    if user["username"] != gig.creator:
+        gig_notify.notify_creator(db, gig, "completed")
     return {"status": "ok"}
 
 @router.delete("/{id}")
@@ -128,8 +135,61 @@ def reject_gig(id: int, req: GigReject, user: dict = Depends(get_current_user_ob
     if gig.creator == user["username"]:
         raise HTTPException(status_code=400, detail="發案人無法拒絕自己發佈的案件")
         
-    db.delete(gig)
+    reason = (req.reason or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="拒絕原因不能是空的")
+
+    # 老闆 2026-12-10 Q2 A：不成交的案件保留為「已拒絕」並顯示理由（不再刪除）
+    gig.status = "Rejected"
+    gig.reject_reason = reason[:500]
     db.commit()
     
-    log_event(user["username"], f"GIG: Rejected and deleted gig [{gig.title}] published by {gig.creator} for reason: {req.reason}")
+    log_event(user["username"], f"GIG: Rejected gig [{gig.title}] published by {gig.creator} for reason: {gig.reject_reason}")
+    gig_notify.notify_creator(db, gig, "rejected", gig.reject_reason)
     return {"status": "ok"}
+
+
+# ---- 通知（docs/specs/gig-notify.md §5）----
+
+def _notification_dict(n: GigNotification, with_email: bool = False) -> dict:
+    d = {
+        "id": n.id,
+        "gig_id": n.gig_id,
+        "kind": n.kind,
+        "message": n.message,
+        "read": bool(n.read),
+        "created_at": n.created_at.isoformat() if n.created_at else None,
+    }
+    if with_email:
+        d["recipient_email"] = n.recipient_email
+        d["external_status"] = n.external_status
+    return d
+
+
+@router.get("/notifications")
+def my_notifications(user: dict = Depends(get_current_user_obj), db: Session = Depends(get_db)):
+    rows = (db.query(GigNotification)
+            .filter(GigNotification.recipient == user["username"])
+            .order_by(GigNotification.id.desc()).limit(100).all())
+    return [_notification_dict(n) for n in rows]
+
+
+@router.post("/notifications/{nid}/read")
+def mark_notification_read(nid: int, user: dict = Depends(get_current_user_obj), db: Session = Depends(get_db)):
+    n = db.query(GigNotification).filter(GigNotification.id == nid,
+                                         GigNotification.recipient == user["username"]).first()
+    if not n:
+        raise HTTPException(status_code=404, detail="找不到這則通知")
+    n.read = 1
+    db.commit()
+    return {"status": "ok"}
+
+
+@router.get("/notifications/outbox")
+def guest_outbox(user: dict = Depends(require_admin), db: Session = Depends(get_db)):
+    """訪客單主的待寄通知（管理員預覽）。對外寄送開關預設關閉，這裡只是預覽，不會寄出。"""
+    rows = (db.query(GigNotification)
+            .filter(GigNotification.recipient.is_(None))
+            .order_by(GigNotification.id.desc()).limit(100).all())
+    return {"external_enabled": gig_notify.external_enabled(),
+            "items": [_notification_dict(n, with_email=True) for n in rows]}

@@ -25,6 +25,7 @@ async function loadGigs() {
     if (gigsNav) gigsNav.style.display = !token ? 'flex' : 'none';
     const contactContainer = document.getElementById('gig-contact-container');
     if (contactContainer) contactContainer.style.display = !token ? 'block' : 'none';
+    loadGigNotifications();
     try {
         const res = await authFetch('/api/gigs');
         if (!res.ok) {
@@ -56,11 +57,12 @@ function _gigButton(text, cls, onclick) {
 function renderGigsList() {
     const container = document.getElementById('gigs-list-container');
     if (!container || !window.allGigsCache) return;
+    // 「已結束」分頁：已完成＋已拒絕（不成交的案件保留並顯示理由，docs/specs/gig-notify.md §3）
     const gigs = window.allGigsCache.filter((g) => currentGigTab === 'completed'
-        ? g.status === 'Completed'
+        ? g.status === 'Completed' || g.status === 'Rejected'
         : g.status === 'Open' || g.status === 'Assigned');
     if (!gigs.length) {
-        _gigNote(currentGigTab === 'completed' ? '目前沒有已完成的委託。' : '目前沒有進行中的委託。');
+        _gigNote(currentGigTab === 'completed' ? '目前沒有已結束的委託。' : '目前沒有進行中的委託。');
         return;
     }
     const token = localStorage.getItem('axis_token');
@@ -94,6 +96,10 @@ function renderGigsList() {
         } else if (g.status === 'Completed') {
             if (isAdmin) actions.append(_gigButton('刪除案件', 'btn-danger', () => deleteGig(g.id)));
             actions.append(workerNote('（已驗收）'));
+        } else if (g.status === 'Rejected') {
+            if (token && (g.creator === me || isAdmin)) {
+                actions.append(_gigButton('刪除案件', 'btn-danger', () => deleteGig(g.id)));
+            }
         }
 
         const creator = g.creator === 'Guest' && g.contact ? `訪客（聯絡：${g.contact}）` : g.creator;
@@ -115,10 +121,12 @@ async function submitGig() {
     const description = document.getElementById('gig-desc-input').value.trim();
     const budget = parseInt(document.getElementById('gig-budget-input').value, 10);
     let contact = null;
+    let contact_email = null;
     if (!token) {
-        contact = document.getElementById('gig-contact-input').value.trim();
-        if (!contact) {
-            toastText('未登入的訪客請留下聯絡方式', 'error');
+        contact_email = document.getElementById('gig-email-input').value.trim();
+        contact = document.getElementById('gig-contact-input').value.trim() || null;
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact_email)) {
+            toastText('未登入的訪客請留下有效的 Email（只用來通知案件結果）', 'error');
             return;
         }
     }
@@ -130,11 +138,11 @@ async function submitGig() {
         const res = await authFetch('/api/gigs', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, description, budget, contact })
+            body: JSON.stringify({ title, description, budget, contact, contact_email })
         });
         if (res.ok) {
             toastText('案件已發佈', 'success');
-            for (const id of ['gig-title-input', 'gig-desc-input', 'gig-budget-input', 'gig-contact-input']) {
+            for (const id of ['gig-title-input', 'gig-desc-input', 'gig-budget-input', 'gig-contact-input', 'gig-email-input']) {
                 const el = document.getElementById(id);
                 if (el) el.value = '';
             }
@@ -211,7 +219,46 @@ async function rejectGigPrompt(id) {
     await _gigPost(`/api/gigs/${encodeURIComponent(id)}/reject`, { reason: reason.trim() }, '已拒絕承接');
 }
 
+// 我的通知（登入單主；docs/specs/gig-notify.md §5）
+async function loadGigNotifications() {
+    const section = document.getElementById('gig-notify-section');
+    const list = document.getElementById('gig-notify-list');
+    if (!section || !list) return;
+    if (!localStorage.getItem('axis_token')) {
+        section.style.display = 'none';
+        return;
+    }
+    try {
+        const res = await authFetch('/api/gigs/notifications');
+        if (!res.ok) {
+            section.style.display = 'none';
+            return;
+        }
+        const notes = await res.json();
+        section.style.display = notes.length ? 'block' : 'none';
+        list.replaceChildren(...notes.map((n) => {
+            const actions = h('div', { class: 'post-actions' });
+            if (!n.read) {
+                actions.append(_gigButton('標為已讀', 'btn-outline', async () => {
+                    const r = await authFetch(`/api/gigs/notifications/${encodeURIComponent(n.id)}/read`, { method: 'POST' });
+                    if (r.ok) loadGigNotifications();
+                }));
+            }
+            return h('article', { class: 'post-card' },
+                h('div', { class: 'post-head' },
+                    h('span', { class: `pill ${n.read ? 'muted' : 'info'}`, text: n.read ? '已讀' : '新通知' })),
+                h('p', { class: 'post-body', text: n.message }),
+                h('div', { class: 'post-meta', text: shortTime(n.created_at) }),
+                actions.childNodes.length ? actions : null);
+        }));
+    } catch (e) {
+        console.error('Failed to load gig notifications:', e);
+        section.style.display = 'none';
+    }
+}
+
 window.loadGigs = loadGigs;
+window.loadGigNotifications = loadGigNotifications;
 window.submitGig = submitGig;
 window.acceptGig = acceptGig;
 window.completeGig = completeGig;

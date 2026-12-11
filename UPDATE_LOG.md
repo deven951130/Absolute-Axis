@@ -1,3 +1,12 @@
+### [V65] - 2026-12-11 更新日誌
+
+#### 接案中樞：成交與不成交都通知單主
+- **[新增] 站內通知**（`app/gig_notify.py`、`app/routers/gigs.py`、新資料表 `gig_notifications`）：案件被承接、被拒絕、由別人標記完成時，替單主建立一則通知；登入單主在接案中樞「我的通知」查看並標為已讀（`GET /api/gigs/notifications`、`POST /api/gigs/notifications/{id}/read`，只看得到自己的）。通知失敗不影響原本的操作。規格見 `docs/specs/gig-notify.md`。
+- **[修改] 不成交保留**：`POST /api/gigs/{id}/reject` 不再刪除案件，改成狀態「已拒絕」並保存理由（理由不可空白）；前端「已完成」分頁改名「已結束」，同時列出已完成與已拒絕。
+- **[修改] 訪客發案要填 Email**：只用來通知案件結果，不出現在公開列表與 log；原本的聯絡欄改為選填「其他聯絡」。舊庫自動新增 `gigs.contact_email` 欄位。
+- **[新增] 訪客待寄預覽** `GET /api/gigs/notifications/outbox`（僅管理員）。對外寄送開關 `GIG_NOTIFY_EXTERNAL` 預設關閉，目前也沒有外部通道，不會寄出任何信。
+- **[測試] `tests/test_gigs_notify.py`**（18 項）。
+
 ### [V64] - 2026-12-04 更新日誌
 
 #### 合併到 main 後自動部署
