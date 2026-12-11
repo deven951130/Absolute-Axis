@@ -79,3 +79,15 @@ app/notion-project-map.json
 
 # 自動部署紀錄與鎖（伺服器本機，docs/specs/auto-deploy.md）
 .deploy/
+
+# ESP32 firmware secrets（明碼 Wi-Fi／token／OTA 密碼，絕不提交；T-20261203-07）
+esp32/**/secrets.h
+
+# Wrangler local cache (Cloudflare account info)
+esp32/**/.wrangler/
+
+# ESP32 編譯產物（韌體會嵌入 secrets.h 的值）
+esp32/**/build/
+esp32/**/*.bin
+esp32/**/*.elf
+esp32/**/*.map
