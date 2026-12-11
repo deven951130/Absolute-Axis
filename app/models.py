@@ -64,6 +64,7 @@ class GigCreate(BaseModel):
     description: str
     budget: int
     contact: Optional[str] = None
+    contact_email: Optional[str] = None
 
 class FeedbackCreate(BaseModel):
     title: str
