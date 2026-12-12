@@ -15,9 +15,10 @@
                     <label><span>預算</span><input type="number" id="gig-budget-input" min="1" inputmode="numeric" placeholder="新台幣，例如 5000"></label>
                 </div>
                 <div id="gig-contact-container" style="display:none;">
-                    <p class="ios-caption">未登入的訪客請留下聯絡方式</p>
+                    <p class="ios-caption">未登入的訪客請留下 Email：只用來通知你案件被承接或未被承接的結果，不會公開。</p>
                     <div class="ios-group ios-form-rows">
-                        <label><span>聯絡</span><input type="text" id="gig-contact-input" maxlength="100" placeholder="Email、手機或 Line ID"></label>
+                        <label><span>Email</span><input type="email" id="gig-email-input" maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+                        <label><span>其他聯絡</span><input type="text" id="gig-contact-input" maxlength="100" placeholder="選填：手機或 Line ID（會顯示在案件上）"></label>
                     </div>
                 </div>
                 <button type="button" class="btn btn-primary btn-block" onclick="submitGig()">發佈</button>
@@ -27,11 +28,15 @@
                     <h3 id="gig-list-title" class="card-h">委託案件</h3>
                     <div class="seg" role="group" aria-label="案件狀態">
                         <button type="button" id="tab-gig-active" aria-pressed="true" onclick="switchGigTab('active')">進行中</button>
-                        <button type="button" id="tab-gig-completed" aria-pressed="false" onclick="switchGigTab('completed')">已完成</button>
+                        <button type="button" id="tab-gig-completed" aria-pressed="false" onclick="switchGigTab('completed')">已結束</button>
                     </div>
                     <button type="button" class="round-btn sm" aria-label="重新整理" onclick="loadGigs()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg></button>
                 </div>
                 <div id="gigs-list-container" class="post-list"><p class="w-muted">載入中…</p></div>
+                <div id="gig-notify-section" style="display:none;">
+                    <h3 class="card-h">我的通知</h3>
+                    <div id="gig-notify-list" class="post-list"></div>
+                </div>
             </section>
         </div>
     </div>

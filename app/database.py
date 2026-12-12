@@ -72,6 +72,20 @@ class Gig(Base):
     status = Column(String, default="Open")
     reject_reason = Column(String, nullable=True)
     contact = Column(String, nullable=True)
+    contact_email = Column(String, nullable=True)  # 訪客單主的通知信箱（不公開，見 docs/specs/gig-notify.md）
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class GigNotification(Base):
+    """接案中樞通知單主（docs/specs/gig-notify.md）。登入單主看站內通知；訪客單主只留待寄紀錄。"""
+    __tablename__ = "gig_notifications"
+    id = Column(Integer, primary_key=True, index=True)
+    gig_id = Column(Integer, nullable=False, index=True)
+    recipient = Column(String, nullable=True, index=True)   # 登入單主的帳號；訪客為 None
+    recipient_email = Column(String, nullable=True)         # 訪客單主的信箱；登入單主為 None
+    kind = Column(String, nullable=False)                   # accepted / rejected / completed
+    message = Column(String, nullable=False)
+    read = Column(Integer, default=0)
+    external_status = Column(String, default="none")        # none（站內）/ held（外部寄送開關關閉，未寄）
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class Feedback(Base):
