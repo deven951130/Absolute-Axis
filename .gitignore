@@ -1,5 +1,9 @@
 # Environments
 .env
+.env.*
+!.env.example
+*.env.bak*
+*.env.save*
 .venv
 env/
 venv/
