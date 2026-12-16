@@ -4,7 +4,7 @@ import pytest
 from app.naming import valid_username
 
 
-@pytest.mark.parametrize("name", ["sparkle", "deven951130", "管理員", "小明_01", "a.b-c", "ab", "_x", "x" * 32])
+@pytest.mark.parametrize("name", ["sparkle", "deven951130", "管理員", "小明_01", "a.b-c", "ab", "_x", "x" * 32, "guest1", "my_guest"])
 def test_accepts(name):
     assert valid_username(name)
 
@@ -18,4 +18,9 @@ def test_accepts(name):
     "", "a", "x" * 33, "a b", "tab\tname", "line\nbreak", "x y", None, 123,
 ])
 def test_rejects(name):
+    assert not valid_username(name)
+
+
+@pytest.mark.parametrize("name", ["Guest", "guest", "GUEST", "gUeSt", "Ｇｕｅｓｔ"])
+def test_guest_is_reserved_for_visitors_who_are_not_logged_in(name):
     assert not valid_username(name)
