@@ -82,9 +82,9 @@ function renderGigsList() {
                     actions.append(_gigButton(g.creator === me ? '撤回案件' : '刪除案件', 'btn-danger', () => deleteGig(g.id)));
                 }
                 if (g.creator !== me) {
-                    actions.append(
-                        _gigButton('承接委託', 'btn-primary', () => acceptGig(g.id)),
-                        _gigButton('拒絕承接', 'btn-outline', () => rejectGigPrompt(g.id)));
+                    actions.append(_gigButton('承接委託', 'btn-primary', () => acceptGig(g.id)));
+                    // 只有管理員能拒絕（docs/specs/gig-notify.md §3）；後端也會擋，回 403
+                    if (isAdmin) actions.append(_gigButton('拒絕承接', 'btn-outline', () => rejectGigPrompt(g.id)));
                 }
             }
         } else if (g.status === 'Assigned') {

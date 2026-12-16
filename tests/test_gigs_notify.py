@@ -119,7 +119,7 @@ def test_accept_notifies_creator(env):
 
 def test_reject_keeps_gig_with_reason_and_notifies(env):
     gid = _post(env)
-    r = env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "  預算太低  "}, headers=WORKER)
+    r = env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "  預算太低  "}, headers=ADMIN)
     assert r.status_code == 200
     g = [x for x in env.client.get("/api/gigs").json() if x["id"] == gid][0]
     assert g["status"] == "Rejected" and g["reject_reason"] == "預算太低"
@@ -127,15 +127,31 @@ def test_reject_keeps_gig_with_reason_and_notifies(env):
     assert [n["kind"] for n in notes] == ["rejected"] and "預算太低" in notes[0]["message"]
     # 已拒絕的案件不能再承接或再拒絕
     assert env.client.post(f"/api/gigs/{gid}/accept", headers=OTHER).status_code == 400
-    assert env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "x"}, headers=OTHER).status_code == 400
+    assert env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "x"}, headers=ADMIN).status_code == 400
 
 
 def test_reject_requires_reason(env):
     gid = _post(env)
-    r = env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "   "}, headers=WORKER)
+    r = env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "   "}, headers=ADMIN)
     assert r.status_code == 400
     assert env.client.get("/api/gigs").json()[0]["status"] == "Open"
     assert _notes(env) == []
+
+
+def test_only_an_admin_can_reject(env):
+    gid = _post(env)
+    for headers, status in ((WORKER, 403), (OWNER, 403), ({}, 401)):
+        r = env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "不接"}, headers=headers)
+        assert r.status_code == status
+    g = env.client.get("/api/gigs").json()[0]
+    assert g["status"] == "Open" and g["reject_reason"] is None
+    assert _notes(env) == []
+    assert env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "不接"}, headers=ADMIN).status_code == 200
+
+
+def test_an_admin_cannot_reject_their_own_gig(env):
+    gid = _post(env, headers=ADMIN)
+    assert env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "x"}, headers=ADMIN).status_code == 400
 
 
 def test_complete_notifies_creator_only_when_someone_else_completes(env):
@@ -181,7 +197,7 @@ def test_guest_contact_line_is_optional(env):
 def test_guest_notification_is_held_not_sent(env, monkeypatch):
     monkeypatch.setenv("GIG_NOTIFY_EXTERNAL", "1")  # 開關開了也沒有外部通道，只留待寄紀錄
     gid = _post(env, headers={}, contact_email=GUEST_EMAIL)
-    env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "不接"}, headers=WORKER)
+    env.client.post(f"/api/gigs/{gid}/reject", json={"reason": "不接"}, headers=ADMIN)
     outbox = env.client.get("/api/gigs/notifications/outbox", headers=ADMIN).json()
     assert outbox["external_enabled"] is True
     assert len(outbox["items"]) == 1
