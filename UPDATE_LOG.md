@@ -1,3 +1,9 @@
+### [V66] - 2026-12-16 更新日誌
+
+#### 接案中樞：只有管理員可以拒絕案件
+- **[修改] `POST /api/gigs/{id}/reject`**（`app/routers/gigs.py`）：只限管理員，一般會員回 403；前端（`static/js/gigs.js`）一般會員看不到「拒絕承接」按鈕。規格見 `docs/specs/gig-notify.md` §3。
+- **[測試] `tests/test_gigs_notify.py`**：新增 2 項。
+
 ### [V65] - 2026-12-11 更新日誌
 
 #### 接案中樞：成交與不成交都通知單主

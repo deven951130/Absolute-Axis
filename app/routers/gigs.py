@@ -124,7 +124,7 @@ def delete_gig(id: int, user: dict = Depends(get_current_user_obj), db: Session 
     return {"status": "ok"}
 
 @router.post("/{id}/reject")
-def reject_gig(id: int, req: GigReject, user: dict = Depends(get_current_user_obj), db: Session = Depends(get_db)):
+def reject_gig(id: int, req: GigReject, user: dict = Depends(require_admin), db: Session = Depends(get_db)):
     gig = db.query(Gig).filter(Gig.id == id).first()
     if not gig:
         raise HTTPException(status_code=404, detail="找不到該案件")
