@@ -78,36 +78,27 @@ let currentAuthMode = 'login';
 
 function toggleAuthMode(mode) {
     currentAuthMode = mode;
-    const loginTab = document.getElementById('tab-login-btn');
-    const registerTab = document.getElementById('tab-register-btn');
-    const actionBtn = document.getElementById('auth-action-btn');
-    const msgDiv = document.getElementById('auth-msg');
-
-    if (loginTab && registerTab && actionBtn && msgDiv) {
-        if (mode === 'login') {
-            loginTab.style.color = 'var(--accent-color)';
-            registerTab.style.color = 'var(--text-muted)';
-            actionBtn.innerText = '登入';
-            msgDiv.style.display = 'none';
-        } else {
-            loginTab.style.color = 'var(--text-muted)';
-            registerTab.style.color = 'var(--accent-color)';
-            actionBtn.innerText = '提交註冊申請';
-            msgDiv.style.display = 'block';
-        }
-    }
+    AuthUI.setMode(mode);
 }
 window.toggleAuthMode = toggleAuthMode;
 
-async function handleAuthSubmit() {
+async function handleAuthSubmit(event) {
+    if (event) event.preventDefault();
+    if (AuthUI.isBusy()) return;
     const u = document.getElementById('login-user').value.trim();
     const p = document.getElementById('login-pass').value.trim();
-    if (!u || !p) return alert('請填寫帳號密碼');
+    if (!u || !p) return AuthUI.showError('請填寫帳號密碼', { focusId: u ? 'login-pass' : 'login-user' });
 
-    if (currentAuthMode === 'login') {
-        await doLogin();
-    } else {
-        await doRegister(u, p);
+    AuthUI.clearError();
+    AuthUI.setBusy(true);
+    try {
+        if (currentAuthMode === 'login') {
+            await doLogin();
+        } else {
+            await doRegister(u, p);
+        }
+    } finally {
+        AuthUI.setBusy(false);
     }
 }
 window.handleAuthSubmit = handleAuthSubmit;
@@ -122,17 +113,17 @@ async function doRegister(u, p) {
 
         if (res.ok) {
             const data = await res.json();
-            alert(data.message || '註冊成功，請等待管理員審核！');
             toggleAuthMode('login');
+            AuthUI.showMessage(data.message || '註冊成功，請等待管理員審核！', 'success');
             document.getElementById('login-user').value = '';
             document.getElementById('login-pass').value = '';
         } else {
             const errData = await res.json().catch(() => ({}));
-            alert(`註冊失敗 [${res.status}]：${errData.detail || '未知錯誤'}`);
+            AuthUI.showError(`註冊失敗：${errData.detail || `伺服器回應 ${res.status}`}`, { focusId: 'login-user' });
         }
     } catch (e) {
         console.error(e);
-        alert(`連線至伺服器失敗：${e.message}`);
+        AuthUI.showError('連不上伺服器，請檢查網路後再試');
     }
 }
 window.doRegister = doRegister;
@@ -140,7 +131,7 @@ window.doRegister = doRegister;
 async function doLogin() {
     const u = document.getElementById('login-user').value;
     const p = document.getElementById('login-pass').value;
-    if (!u || !p) return alert('請填寫帳號密碼');
+    if (!u || !p) return AuthUI.showError('請填寫帳號密碼');
 
     try {
         const res = await fetch('/api/auth/login', {
@@ -155,14 +146,20 @@ async function doLogin() {
             localStorage.setItem('axis_role', d.role);
             localStorage.setItem('axis_user', d.username);
             localStorage.setItem('axis_avatar', d.avatar);
+            await AuthUI.showWelcome(d.username);
             location.reload();
         } else {
             const errData = await res.json().catch(() => ({}));
-            alert(`登入失敗 [${res.status}]：${errData.detail || '身分驗證未通過'}`);
+            // 401 的 detail 是英文「Unauthorized」，換成看得懂的說明；403／429 沿用伺服器的中文訊息
+            if (res.status === 401) {
+                AuthUI.showError('帳號或密碼不正確，請再試一次', { focusId: 'login-pass', invalid: true });
+            } else {
+                AuthUI.showError(`登入失敗：${errData.detail || `伺服器回應 ${res.status}`}`);
+            }
         }
     } catch (e) {
         console.error(e);
-        alert(`連線至伺服器失敗：${e.message}`);
+        AuthUI.showError('連不上伺服器，請檢查網路後再試');
     }
 }
 window.doLogin = doLogin;

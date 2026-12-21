@@ -20,21 +20,43 @@
 
     <!-- 登入驗證層 (核心組件) -->
     <div id="login-overlay" class="login-overlay" onclick="if(event.target === this) hideLoginOverlay()">
-        <div style="background:var(--card-bg);width:380px;padding:3.5rem;border-radius:18px;border:1px solid var(--border-color);text-align:center;position:relative;">
-            <span onclick="hideLoginOverlay()" style="position:absolute; top:15px; right:20px; cursor:pointer; color:var(--text-muted); font-size:1.5rem; font-weight:bold; transition:color 0.2s;" onmouseover="this.style.color='var(--text-main)'" onmouseout="this.style.color='var(--text-muted)'">&times;</span>
-            
-            <!-- 登入/註冊分頁選單 -->
-            <div style="display:flex; justify-content:center; gap:24px; margin-bottom:2.5rem; border-bottom:1px solid var(--border-color); padding-bottom:12px;">
-                <span id="tab-login-btn" onclick="toggleAuthMode('login')" style="font-size:1.3rem; font-weight:900; color:var(--accent-color); cursor:pointer; user-select:none; transition:0.2s;">登入系統</span>
-                <span id="tab-register-btn" onclick="toggleAuthMode('register')" style="font-size:1.3rem; font-weight:900; color:var(--text-muted); cursor:pointer; user-select:none; transition:0.2s;">申請註冊</span>
-            </div>
+        <div class="login-glow" aria-hidden="true"><i></i><i></i><i></i></div>
+        <section id="auth-card" class="login-card" aria-labelledby="auth-title">
+            <button type="button" class="login-close" onclick="hideLoginOverlay()" aria-label="關閉">&times;</button>
 
-            <input type="text" id="login-user" placeholder="帳號" aria-label="帳號" autocomplete="username" class="t-input">
-            <input type="password" id="login-pass" placeholder="密碼" aria-label="密碼" autocomplete="current-password" class="t-input" style="margin-bottom:2rem;">
-            
-            <button id="auth-action-btn" class="btn btn-primary" style="width:100%;height:52px;" onclick="handleAuthSubmit()">登入</button>
-            <div id="auth-msg" style="margin-top:15px; font-size:0.75rem; color:var(--text-muted); font-weight:800; text-transform:uppercase; display:none;">* 註冊帳號需經由管理員審核核准</div>
-        </div>
+            <!-- method="post"：萬一腳本沒載入，密碼也不會跑到網址列 -->
+            <form id="auth-form" method="post" onsubmit="handleAuthSubmit(event)" novalidate>
+                <img class="login-logo" src="/logo.jpg" alt="">
+                <h2 id="auth-title" class="login-title">Absolute Axis</h2>
+
+                <div id="auth-tabs" class="login-tabs" role="group" aria-label="登入或註冊" data-mode="login">
+                    <button type="button" id="tab-login-btn" onclick="toggleAuthMode('login')" aria-pressed="true">登入系統</button>
+                    <button type="button" id="tab-register-btn" onclick="toggleAuthMode('register')" aria-pressed="false">申請註冊</button>
+                </div>
+
+                <div class="login-field">
+                    <input type="text" id="login-user" name="username" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="auth-msg">
+                    <label for="login-user">帳號</label>
+                </div>
+                <div class="login-field has-eye">
+                    <input type="password" id="login-pass" name="password" placeholder=" " autocomplete="current-password" aria-describedby="auth-msg">
+                    <label for="login-pass">密碼</label>
+                    <button type="button" id="auth-eye" class="login-eye" aria-label="顯示密碼" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="3"></circle><path class="eye-slash" d="M4 4l16 16"></path></svg>
+                    </button>
+                </div>
+
+                <div id="auth-msg" class="login-msg" role="alert" hidden></div>
+                <button type="submit" id="auth-action-btn" class="btn btn-primary"><span class="login-spin" aria-hidden="true"></span><span id="auth-action-label">登入</span></button>
+                <span id="auth-status" class="login-sr" role="status"></span>
+            </form>
+
+            <div id="auth-welcome" class="login-welcome" role="status" tabindex="-1" hidden>
+                <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"></circle><path d="M20 33l8.5 8.5L45 24.5"></path></svg>
+                <p class="login-title">歡迎回來</p>
+                <p id="auth-welcome-name" class="login-welcome-name"></p>
+            </div>
+        </section>
     </div>
 
     <!-- 左側導覽列 -->
@@ -108,6 +130,7 @@
  
     <!-- Project Logic Modules -->
     <script src="/static/js/api.js?v=AXIS_VER"></script>
+    <script src="/static/js/login.js?v=AXIS_VER"></script>
     <script src="/static/js/dom.js?v=AXIS_VER"></script>
     <script src="/static/js/ui.js?v=AXIS_VER"></script>
     <script src="/static/js/nas.js?v=AXIS_VER"></script>
