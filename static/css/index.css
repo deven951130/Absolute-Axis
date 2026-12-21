@@ -1535,7 +1535,7 @@ h1, h2, h3 { font-weight: 700; letter-spacing: -0.02em; }
 .card-interactive:hover, .stat-card[onclick]:hover, .file-card:hover, .file-list-item:hover, .settings-item:hover {
     background: color-mix(in srgb, var(--card-bg) 70%, var(--fill)) !important;
 }
-.user-popover, .context-menu, .toast, .login-overlay > div, .modal-overlay .card {
+.user-popover, .context-menu, .toast, .modal-overlay .card {
     background: color-mix(in srgb, var(--card-solid) 86%, transparent) !important;
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -1670,9 +1670,97 @@ select.t-input option { background: var(--card-solid); color: var(--text-main); 
 .toast-warning { border-left: 1px solid var(--glass-border) !important; }
 .toast-info { border-left: 1px solid var(--glass-border) !important; }
 .toast-warning .toast-icon { color: var(--warning-color); }
-.login-overlay { background: transparent !important; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-.login-overlay > div { border-radius: 30px !important; }
-#auth-action-btn { font-size: 1rem; border-radius: 999px !important; }
+.login-overlay { background: transparent !important; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); overflow: hidden auto; padding: 16px; }
+
+/* 背景光暈：只動 transform，不觸發重排 */
+.login-glow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.login-glow i { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(60px); opacity: .5; animation: loginDrift 16s ease-in-out infinite alternate; }
+.login-glow i:nth-child(1) { left: calc(50% - 440px); top: calc(50% - 400px); background: #625CE6; }
+.login-glow i:nth-child(2) { left: calc(50% + 40px); top: calc(50% - 260px); background: #1096AA; animation-duration: 21s; animation-direction: alternate-reverse; }
+.login-glow i:nth-child(3) { left: calc(50% - 260px); top: calc(50% + 40px); background: #FF8840; opacity: .32; animation-duration: 25s; }
+@keyframes loginDrift { from { transform: translate(-30px, -20px) scale(.95); } to { transform: translate(50px, 40px) scale(1.12); } }
+
+.login-card {
+    position: relative; width: min(400px, 100%); margin: auto; padding: 40px 36px 36px; border-radius: 30px; text-align: center;
+    display: flex; flex-direction: column; justify-content: center;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--card-solid) 56%, transparent), color-mix(in srgb, var(--card-solid) 78%, transparent));
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow), var(--shadow);
+    animation: loginIn .5s cubic-bezier(.2, .8, .2, 1) both;
+}
+/* 玻璃邊緣高光：漸層只留在 1px 邊框上 */
+.login-card::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .06) 35%, rgba(255, 255, 255, .04) 65%, rgba(255, 255, 255, .3));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
+}
+body.light-mode .login-card { border: 1px solid var(--border-color); }
+@keyframes loginIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+
+.login-close { position: absolute; z-index: 1; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.login-close:hover { color: var(--text-main); background: var(--surface-2); }
+.login-logo { width: 60px; height: 60px; border-radius: 18px; object-fit: cover; box-shadow: 0 8px 24px var(--accent-glow); }
+.login-title { margin: 14px 0 22px; font-size: 1.4rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text-main); }
+
+.login-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; margin-bottom: 20px; border-radius: 999px; background: var(--fill-2); }
+.login-tabs::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--seg-active); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); transition: transform .28s cubic-bezier(.3, .9, .3, 1); }
+.login-tabs[data-mode="register"]::before { transform: translateX(100%); }
+.login-tabs button { position: relative; height: 38px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font-size: .92rem; font-weight: 600; cursor: pointer; transition: color .2s; }
+.login-tabs button[aria-pressed="true"] { color: var(--text-main); }
+
+/* 浮動標籤：欄位有內容、取得焦點或被瀏覽器自動填入時，標籤縮到上方 */
+.login-field { position: relative; margin-bottom: 14px; text-align: left; }
+.login-field input {
+    width: 100%; height: 58px; padding: 22px 16px 6px; border-radius: 16px; outline: none;
+    border: 1px solid var(--btn-border); background: var(--surface-2); color: var(--text-main);
+    font-size: 16px; /* 小於 16px 時 iOS 會自動放大頁面 */
+    transition: border-color .18s, box-shadow .18s, background-color .18s;
+}
+.login-field.has-eye input { padding-right: 54px; }
+.login-field label { position: absolute; left: 17px; top: 19px; font-size: 15px; line-height: 20px; color: var(--text-muted); pointer-events: none; transform-origin: 0 0; transition: transform .18s ease, color .18s ease; }
+.login-field input:focus + label, .login-field input:not(:placeholder-shown) + label { transform: translateY(-11px) scale(.78); }
+.login-field input:-webkit-autofill + label { transform: translateY(-11px) scale(.78); }
+.login-field input:focus { border-color: var(--accent-color); box-shadow: 0 0 0 4px var(--accent-soft); }
+.login-field input:focus + label { color: var(--text-main); }
+.login-field input[aria-invalid="true"] { border-color: var(--danger-color); }
+.login-field input[aria-invalid="true"]:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger-color) 22%, transparent); }
+.login-field input:-webkit-autofill { -webkit-text-fill-color: var(--text-main); caret-color: var(--text-main); box-shadow: inset 0 0 0 60px color-mix(in srgb, var(--accent-color) 14%, var(--card-solid)); }
+.login-field input:-webkit-autofill:focus { box-shadow: inset 0 0 0 60px color-mix(in srgb, var(--accent-color) 14%, var(--card-solid)), 0 0 0 4px var(--accent-soft); }
+.login-field input::-ms-reveal { display: none; }
+
+.login-eye { position: absolute; right: 7px; top: 7px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--text-muted); cursor: pointer; }
+.login-eye:hover { color: var(--text-main); }
+.login-eye svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.login-eye .eye-slash { stroke-dasharray: 23; stroke-dashoffset: 0; transition: stroke-dashoffset .2s ease; }
+.login-eye[aria-pressed="true"] .eye-slash { stroke-dashoffset: 23; opacity: 0; }
+
+.login-msg { margin-bottom: 14px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); color: var(--text-main); font-size: .86rem; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+.login-msg[data-kind="error"] { background: color-mix(in srgb, var(--danger-color) 18%, transparent); box-shadow: inset 3px 0 0 var(--danger-color); }
+.login-msg[data-kind="success"] { background: color-mix(in srgb, var(--success-color) 18%, transparent); box-shadow: inset 3px 0 0 var(--success-color); }
+
+#auth-action-btn { width: 100%; height: 52px; margin-top: 6px; font-size: 1rem; border-radius: 999px !important; box-shadow: 0 10px 28px var(--accent-glow) !important; }
+#auth-action-btn.is-busy { cursor: progress; }
+.login-spin { display: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--on-accent) 35%, transparent); border-top-color: var(--on-accent); animation: loginSpin .8s linear infinite; }
+.is-busy .login-spin { display: block; }
+@keyframes loginSpin { to { transform: rotate(360deg); } }
+.login-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.login-welcome { outline: none; }
+.login-welcome svg { width: 84px; height: 84px; fill: none; stroke: var(--success-color); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.login-welcome path { stroke-dasharray: 40; animation: loginCheck .45s .2s ease-out backwards; }
+.login-welcome .login-title { margin: 16px 0 4px; }
+.login-welcome-name { color: var(--text-muted); overflow-wrap: anywhere; }
+@keyframes loginCheck { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+
+@media (max-width: 480px) { .login-card { padding: 32px 22px 26px; border-radius: 26px; } }
+@media (prefers-reduced-transparency: reduce) { .login-card { background: var(--card-solid); } }
+/* 減少動態效果：位移、翻卡、漂浮都停；轉圈改成慢速，仍看得出正在處理 */
+@media (prefers-reduced-motion: reduce) {
+    .login-glow i, .login-card, .login-welcome path { animation: none; }
+    .login-tabs::before, .login-tabs button, .login-field input, .login-field label, .login-eye .eye-slash { transition: none; }
+    .login-spin { animation-duration: 2.4s; }
+}
 
 /* ---------- 首頁日誌 ---------- */
 .terminal-logs-box, body.light-mode .terminal-logs-box { background: var(--surface-2) !important; color: var(--text-main) !important; border-top: 1px solid var(--border-color); font-size: 0.8rem; }

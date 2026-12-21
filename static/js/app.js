@@ -127,7 +127,7 @@ const App = {
             if (loginOverlay) {
                 loginOverlay.style.display = 'flex';
                 // 隱藏關閉按鈕，使其無法被手動關閉
-                const closeBtn = loginOverlay.querySelector('span[onclick*="hideLoginOverlay"]');
+                const closeBtn = loginOverlay.querySelector('.login-close');
                 if (closeBtn) closeBtn.style.display = 'none';
                 // 移除點擊背景關閉事件
                 loginOverlay.setAttribute('onclick', '');
