@@ -22,8 +22,14 @@ from app.routers.minecraft import MC_LXC_IP, MC_LXC_PORT, mc_paused
 router = APIRouter(tags=["system"])
 
 # --- 網際網路測速器 (每 300 秒更新) ---
+# 用 Cloudflare 的公開測速端點；原本的 speedtest-cli 會被 speedtest.net 擋（403）。
 import threading
-import speedtest
+
+SPEEDTEST_URL = "https://speed.cloudflare.com"
+# 每次傳的位元組，先小後大，線路慢時測完小的就停。上傳要多傳幾次速度才會升到頂（實測第一個 10MB 常只有一半）
+DOWNLOAD_SIZES = (1_000_000, 10_000_000)
+UPLOAD_SIZES = (1_000_000, 10_000_000, 10_000_000, 10_000_000)
+SPEEDTEST_TIMEOUT = 15
 
 SPEEDTEST_STATE = {
     "last_check": 0,  # 上次「成功」的時間（0＝還沒有結果）
@@ -33,17 +39,49 @@ SPEEDTEST_STATE = {
     "running": False
 }
 
+def _best_mbps(transfer, sizes) -> float:
+    """transfer(size) 傳 size 位元組並回傳秒數；取最快的一次"""
+    mbps = 0.0
+    for size in sizes:
+        seconds = max(transfer(size), 1e-6)
+        mbps = max(mbps, size * 8 / 1_000_000 / seconds)
+        if seconds > 1:  # 已經測得夠久，不必再傳更大的
+            break
+    return round(mbps, 2)
+
+
+def measure_bandwidth() -> tuple[float, float]:
+    """回傳（下載, 上傳）Mbps；任何一步失敗就丟例外，不回傳半套結果"""
+    with requests.Session() as http:  # 共用連線，不把建立連線的時間算進去
+        def download(size):
+            with http.get(f"{SPEEDTEST_URL}/__down", params={"bytes": size}, stream=True, timeout=SPEEDTEST_TIMEOUT) as r:
+                r.raise_for_status()
+                start = time.perf_counter()
+                got = sum(len(chunk) for chunk in r.iter_content(65536))
+                seconds = time.perf_counter() - start
+            if got != size:
+                raise RuntimeError(f"下載量不符：{got}/{size}")
+            return seconds
+
+        def upload(size):
+            body = bytes(size)
+            start = time.perf_counter()
+            r = http.post(f"{SPEEDTEST_URL}/__up", data=body, timeout=SPEEDTEST_TIMEOUT)
+            seconds = time.perf_counter() - start
+            r.raise_for_status()
+            return seconds
+
+        return _best_mbps(download, DOWNLOAD_SIZES), _best_mbps(upload, UPLOAD_SIZES)
+
+
 def perform_speedtest():
     global SPEEDTEST_STATE
     try:
         SPEEDTEST_STATE["running"] = True
         SPEEDTEST_STATE["last_try"] = time.time()
-        st = speedtest.Speedtest()
-        st.get_best_server()
-        down = st.download() / 1000000.0
-        up = st.upload() / 1000000.0
-        SPEEDTEST_STATE["down_mbps"] = round(down, 2)
-        SPEEDTEST_STATE["up_mbps"] = round(up, 2)
+        down, up = measure_bandwidth()
+        SPEEDTEST_STATE["down_mbps"] = down
+        SPEEDTEST_STATE["up_mbps"] = up
         SPEEDTEST_STATE["last_check"] = time.time()
     except Exception as e:
         print(f"Speedtest Error: {e}")

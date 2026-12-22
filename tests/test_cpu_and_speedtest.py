@@ -92,7 +92,7 @@ S.shutil = SimpleNamespace(disk_usage=lambda p: SimpleNamespace(total=100, used=
 tries = []
 def boom():
     tries.append(clock[0]); raise RuntimeError("403")
-S.speedtest = SimpleNamespace(Speedtest=boom)
+S.measure_bandwidth = boom
 class Now:                                # 立刻在原地執行，不開背景執行緒
     def __init__(self, target, daemon=None): self.target = target
     def start(self): self.target()
@@ -105,4 +105,58 @@ clock[0] += 5
 S.get_metrics({})
 assert len(tries) == 2, tries
 assert S.SPEEDTEST_STATE["running"] is False
+""")
+
+
+HTTP = """
+sent = []
+S.time.perf_counter = lambda: clock[0]
+class Resp:
+    def __init__(self, size=0, status=200, short=False): self.size, self.status, self.short = size, status, short
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def raise_for_status(self):
+        if self.status != 200: raise RuntimeError(self.status)
+    def iter_content(self, n):
+        clock[0] += self.size * 8 / (DOWN * 1e6)
+        yield bytes(self.size - (1 if self.short else 0))
+class Session:
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def get(self, url, params, stream, timeout):
+        sent.append(("down", params["bytes"])); return Resp(params["bytes"], STATUS, SHORT)
+    def post(self, url, data, timeout):
+        sent.append(("up", len(data))); clock[0] += len(data) * 8 / (UP * 1e6); return Resp(status=UP_STATUS)
+S.requests = SimpleNamespace(Session=Session)
+DOWN, UP, STATUS, UP_STATUS, SHORT = 300, 200, 200, 200, False
+"""
+
+
+def test_speedtest_reports_mbps():
+    run(HTTP + """
+S.perform_speedtest()
+assert (S.SPEEDTEST_STATE["down_mbps"], S.SPEEDTEST_STATE["up_mbps"]) == (300.0, 200.0), S.SPEEDTEST_STATE
+assert S.SPEEDTEST_STATE["last_check"] > 0
+assert sent == [("down", 1_000_000), ("down", 10_000_000), ("up", 1_000_000)] + [("up", 10_000_000)] * 3, sent
+""")
+
+
+def test_speedtest_on_slow_line_stops_after_small_transfer():
+    run(HTTP + """
+DOWN, UP = 4, 2
+assert S.measure_bandwidth() == (4.0, 2.0)
+assert sent == [("down", 1_000_000), ("up", 1_000_000)], sent
+""")
+
+
+def test_speedtest_failure_keeps_last_good_result():
+    run(HTTP + """
+S.perform_speedtest()
+good = dict(S.SPEEDTEST_STATE)
+for change in ({"STATUS": 403}, {"UP_STATUS": 429}, {"SHORT": True}):
+    globals().update(DOWN=50, STATUS=200, UP_STATUS=200, SHORT=False); globals().update(change)
+    S.perform_speedtest()
+    now = S.SPEEDTEST_STATE
+    assert [now[k] for k in ("down_mbps", "up_mbps", "last_check")] == [good[k] for k in ("down_mbps", "up_mbps", "last_check")], change
+    assert now["running"] is False and now["last_try"] > good["last_try"]
 """)
