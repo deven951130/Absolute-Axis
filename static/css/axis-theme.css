@@ -1,0 +1,44 @@
+/* =====================================================================
+   櫻花晝夜主題：色票、玻璃面板與背景（html[data-theme="night"|"day"]，由 index.html 與 ui.js 設定）
+   顏色取自背景圖：薄荷髮色、深青制服、櫻花粉、黃領巾。各頁只用變數，不要自創顏色。
+   ===================================================================== */
+:root, [data-theme="night"] {
+    --axis-mint: #7fe3c0; --axis-teal: #1f7a6d; --axis-sakura: #f4b8d0; --axis-scarf: #f2b63c;
+    --axis-bg: #0b1e3a;
+    --axis-bg-image: url("/static/assets/axis-bg-night.webp");
+    --axis-bg-image-mobile: url("/static/assets/axis-bg-night-mobile.webp");
+    /* 圖還沒載到時先看到的漸層 */
+    --axis-bg-base: linear-gradient(180deg, #16203F 0%, #24365F 38%, #3A4660 62%, #2C3044 100%);
+    --axis-veil: linear-gradient(90deg, rgba(8, 18, 40, 0.34), transparent 60%), linear-gradient(180deg, rgba(8, 18, 40, 0.72), rgba(8, 20, 40, 0.58) 34%, rgba(7, 16, 32, 0.64));
+    --axis-veil-mobile: linear-gradient(180deg, rgba(8, 18, 40, 0.8), rgba(8, 20, 40, 0.72));
+    --axis-panel: rgba(12, 29, 54, 0.66);
+    --axis-panel-solid: #12283F;
+    --axis-panel-side: rgba(11, 27, 50, 0.72);
+    --axis-panel-border: rgba(190, 232, 222, 0.18);
+    --axis-panel-blur: blur(16px) saturate(130%);
+    --axis-text: #F3FBF8;
+    --axis-text-muted: rgba(220, 238, 236, 0.8);
+    --axis-accent: var(--axis-mint);
+    --axis-on-accent: #06281F;
+    --axis-accent-2: var(--axis-sakura);
+    --axis-highlight: var(--axis-scarf);
+}
+[data-theme="day"] {
+    --axis-bg: #F6EBDD;
+    --axis-bg-image: url("/static/assets/axis-bg-day.webp");
+    --axis-bg-image-mobile: url("/static/assets/axis-bg-day-mobile.webp");
+    --axis-bg-base: linear-gradient(180deg, #A9C3D6 0%, #F3DDB4 36%, #F0C9B4 64%, #D8B79A 100%);
+    --axis-veil: linear-gradient(90deg, rgba(255, 250, 243, 0.3), transparent 60%), linear-gradient(180deg, rgba(255, 250, 243, 0.74), rgba(255, 248, 240, 0.6) 34%, rgba(255, 247, 240, 0.66));
+    --axis-veil-mobile: linear-gradient(180deg, rgba(255, 250, 243, 0.78), rgba(255, 248, 240, 0.7));
+    --axis-panel: rgba(255, 253, 250, 0.76);
+    --axis-panel-solid: #FFFDFA;
+    --axis-panel-side: rgba(255, 253, 250, 0.8);
+    --axis-panel-border: rgba(255, 255, 255, 0.9);
+    --axis-text: #12302F;
+    --axis-text-muted: rgba(22, 52, 52, 0.84);
+    /* 深青制服色；直接當文字時再深一階，淺底才過 4.5:1 */
+    --axis-accent: #196558;
+    --axis-on-accent: #FFFFFF;
+    --axis-accent-2: #A93A68;
+    --axis-highlight: #8A5200;
+}

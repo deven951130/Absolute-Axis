@@ -32,12 +32,9 @@ const Stage = (() => {
         return out.slice(0, 16);
     }
 
-    let turn = 0;
     function enter(view) {
         const section = document.getElementById('view-' + view);
         document.body.dataset.view = view;
-        turn += 24;
-        document.documentElement.style.setProperty('--turn', `${wantsMotion() ? turn : 0}deg`);
         document.querySelectorAll('.nav-item .nav-row').forEach((row) => {
             if (row.parentElement.classList.contains('active')) row.setAttribute('aria-current', 'page');
             else row.removeAttribute('aria-current');
@@ -133,11 +130,18 @@ const Stage = (() => {
         }
     });
 
-    // ---------- 時段天空 ----------
-    function paintSky() {
-        const hour = new Date().getHours();
-        const part = hour < 5 || hour >= 19 ? 'night' : hour < 8 ? 'dawn' : hour < 16 ? 'day' : 'dusk';
-        document.querySelectorAll('.w-hero').forEach((el) => { el.dataset.daypart = part; });
+    // ---------- 背景圖：先顯示漸層，圖解碼完再淡入；切換晝夜時重來一次 ----------
+    let photoUrl = '';
+    function paintPhoto() {
+        const el = document.querySelector('.scene-photo');
+        if (!el) return;
+        const url = (getComputedStyle(el).backgroundImage.match(/url\("(.+?)"\)/) || [])[1] || '';
+        if (url === photoUrl) return;
+        photoUrl = url;
+        el.classList.remove('in');
+        const img = new Image();
+        img.src = url;
+        img.decode().then(() => { if (url === photoUrl) el.classList.add('in'); }, () => { /* 載不到就留著漸層 */ });
     }
 
     // ---------- 動態效果開關 ----------
@@ -163,13 +167,14 @@ const Stage = (() => {
         }
         initPointerLight();
         applyMotionPref();
-        setInterval(paintSky, 60000);
+        new MutationObserver(paintPhoto).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        window.addEventListener('resize', paintPhoto);
     });
 
     /** 元件（views／modals）都插入頁面後，由 app.js 呼叫 */
     function ready() {
         initDialogs();
-        paintSky();
+        paintPhoto();
         applyMotionPref();
     }
 
