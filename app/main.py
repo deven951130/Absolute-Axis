@@ -11,7 +11,18 @@ from app.database import engine, Base
 from app.utils import init_db_user
 from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy
 
-app = FastAPI(title="Absolute Axis Server")
+# 不對外提供 API 文件頁與 openapi.json（安全性修正：不公開完整 API 清單）
+app = FastAPI(title="Absolute Axis Server", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    """基本安全標頭：禁止 MIME 嗅探、只允許同源嵌入、不外傳完整來源網址。"""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 # Initialize Database Tables
 Base.metadata.create_all(bind=engine)
