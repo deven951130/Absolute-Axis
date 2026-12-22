@@ -89,12 +89,35 @@ def _container_exec(container, argv: list) -> str:
     return out
 
 
+def _container_specs(container) -> dict:
+    host_cfg = container.attrs.get("HostConfig", {})
+    mem = host_cfg.get("Memory") or 0
+    cpus = host_cfg.get("NanoCpus") or 0
+    heap = _container_env(container).get("MAX_MEMORY", "")
+    return {
+        "ram": f"{mem / 1024 ** 3:.1f} GB" if mem else "不限",
+        "jvm_heap": f"{heap} (-Xmx{heap})" if heap else "--",
+        "cpu_threads": int(cpus / 1e9) if cpus else (os.cpu_count() or 0),
+        "container": f"Docker {MC_CONTAINER}",
+    }
+
+
+def mc_overview_specs() -> dict:
+    """總覽卡片的配置；容器模式讀容器實際的限制，查不到就顯示 --。"""
+    if not MC_CONTAINER:
+        return {"ram": "16GB", "cores": 8}
+    try:
+        specs = _container_specs(_mc_container())
+    except Exception:
+        return {"ram": "--", "cores": "--"}
+    return {"ram": specs["ram"], "cores": specs["cpu_threads"]}
+
+
 def _container_status() -> Tuple[str, str, dict]:
     """容器模式的 (uptime, java_version, specs)。"""
     container = _mc_container()
     attrs = container.attrs
     state = attrs.get("State", {})
-    host_cfg = attrs.get("HostConfig", {})
     running = bool(state.get("Running"))
     java_version = "Unknown"
     if running:
@@ -107,16 +130,7 @@ def _container_status() -> Tuple[str, str, dict]:
             except Exception:
                 pass
         java_version = _java_version_cache.get(started, "Unknown")
-    mem = host_cfg.get("Memory") or 0
-    cpus = host_cfg.get("NanoCpus") or 0
-    heap = _container_env(container).get("MAX_MEMORY", "")
-    specs = {
-        "ram": f"{mem / 1024 ** 3:.1f} GB" if mem else "不限",
-        "jvm_heap": f"{heap} (-Xmx{heap})" if heap else "--",
-        "cpu_threads": int(cpus / 1e9) if cpus else (os.cpu_count() or 0),
-        "container": f"Docker {MC_CONTAINER}",
-    }
-    return ("Running" if running else "N/A"), java_version, specs
+    return ("Running" if running else "N/A"), java_version, _container_specs(container)
 
 
 # ---------- 省電：autopause（DeviceHub spec/power-saving.md §6，FR-19c） ----------
@@ -169,7 +183,8 @@ def mc_power_state(max_age: float = 10.0) -> str:
 
 
 def mc_paused() -> bool:
-    return mc_power_state() == "paused"
+    """要不要避開遊戲埠；不用快取——剛暫停的幾秒內拿到舊的 running 去連，就會把伺服器叫醒。"""
+    return mc_power_state(max_age=0) == "paused"
 
 
 def _resume_if_paused(container) -> bool:
