@@ -1,11 +1,11 @@
 <!-- Absolute Axis - Avatar Modal Module -->
 <div id="modal-avatar" class="modal-overlay" style="display: none;">
-    <div class="card" style="width:400px; text-align:center;">
-        <h2 style="margin-bottom:1.5rem;">更換頭像網址 (DiceBear/URL)</h2>
-        <input type="text" id="edit-ava" class="t-input" placeholder="HTTPS://...">
-        <div style="display:flex; gap:10px; justify-content:center; margin-top:1.5rem;">
-            <button class="btn btn-outline" onclick="document.getElementById('modal-avatar').style.display='none'">取消</button>
-            <button class="btn btn-primary" onclick="saveAvatar()">更新連結</button>
+    <div class="card dlg">
+        <h2 class="dlg-title">更換頭像</h2>
+        <label class="field"><span>圖片網址</span><input type="url" id="edit-ava" class="t-input" placeholder="https://…" autocomplete="off"></label>
+        <div class="dlg-actions">
+            <button type="button" class="btn btn-outline" data-close onclick="document.getElementById('modal-avatar').style.display='none'">取消</button>
+            <button type="button" class="btn btn-primary" onclick="saveAvatar()">儲存</button>
         </div>
     </div>
 </div>

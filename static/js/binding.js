@@ -116,13 +116,7 @@ function _bindRender() {
     const rows = BIND.accounts.slice().sort((x, y) =>
         String(x.name || x.id).localeCompare(String(y.name || y.id), 'zh-Hant'));
     if (!rows.length) {
-        const empty = document.createElement('div');
-        empty.className = 'ios-row static';
-        const t = document.createElement('span');
-        t.className = 'ios-label ios-muted';
-        t.textContent = '還沒有綁定任何裝置。按「新增裝置」開始。';
-        empty.append(t);
-        list.replaceChildren(empty);
+        list.replaceChildren(axisState('empty', '還沒有綁定任何裝置', '按「新增裝置」開始。'));
         return;
     }
     list.replaceChildren(...rows.map((a) => {

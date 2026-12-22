@@ -58,6 +58,7 @@ function _smartRenderStatus(data) {
     }
     if (noSource) return;
 
+    axisStale(false);
     const temp = parseFloat(data.sensors.temp);
     const humid = parseFloat(data.sensors.humid);
 
@@ -143,6 +144,7 @@ function _smartRenderError(msg) {
         blynkStatusEl.textContent = `● ${msg}`;
         blynkStatusEl.style.color = 'var(--danger-color)';
     }
+    axisStale(true);
     if (blynkDotEl) {
         blynkDotEl.style.background = 'var(--danger-color)';
         blynkDotEl.style.boxShadow = 'none';
@@ -170,8 +172,7 @@ window.switchSmartTab = function(tabId) {
     // 取消所有按鈕的 active
     document.querySelectorAll('.smart-tab-btn').forEach(btn => {
         btn.classList.remove('active');
-        btn.style.background = '';
-        btn.style.color = '';
+        btn.setAttribute('aria-pressed', 'false');
     });
     
     // 顯示目標內容
@@ -181,8 +182,7 @@ window.switchSmartTab = function(tabId) {
     const activeBtn = document.querySelector(`.smart-tab-btn[data-tab="${tabId}"]`);
     if (activeBtn) {
         activeBtn.classList.add('active');
-        activeBtn.style.background = 'var(--accent-color)';
-        activeBtn.style.color = 'var(--on-accent)';
+        activeBtn.setAttribute('aria-pressed', 'true');
     }
 
     // 若切換到數據頁，初始化圖表

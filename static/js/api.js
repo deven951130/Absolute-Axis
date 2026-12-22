@@ -13,7 +13,11 @@ function showToast(message, type = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
 
+    // 相同訊息還在畫面上就不重複跳出（輪詢失敗時才不會洗版）
+    if ([...container.querySelectorAll('.toast')].some((t) => t.dataset.key === `${type}:${message}`)) return;
+
     const toast = document.createElement('div');
+    toast.dataset.key = `${type}:${message}`;
     toast.className = `toast toast-${type}`;
 
     const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };

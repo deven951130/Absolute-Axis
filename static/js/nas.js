@@ -79,24 +79,7 @@ const NASManager = {
             this.state.isLoaded = true;
         } catch (err) {
             console.error("NAS Load Error:", err);
-            const box = document.createElement('div');
-            box.className = 'files-empty';
-            const t = document.createElement('div');
-            t.style.color = 'var(--danger-color)';
-            t.style.fontWeight = '600';
-            t.textContent = '載入失敗';
-            const msg = document.createElement('div');
-            msg.className = 'w-muted';
-            msg.style.fontSize = '13px';
-            msg.textContent = err.message;
-            const retry = document.createElement('button');
-            retry.type = 'button';
-            retry.className = 'btn btn-outline';
-            retry.style.marginTop = '12px';
-            retry.textContent = '再試一次';
-            retry.addEventListener('click', () => this.loadFiles(path));
-            box.append(t, msg, retry);
-            exp.replaceChildren(box);
+            exp.replaceChildren(axisState('error', '讀不到檔案', err.message, { retry: () => this.loadFiles(path) }));
         } finally {
             this.state.isLoading = false;
         }
@@ -141,17 +124,9 @@ const NASManager = {
         exp.className = (this.state.viewMode === 'grid' ? 'file-grid' : 'file-list');
 
         if (!data.files || data.files.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'files-empty';
-            empty.innerHTML = '<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M4 10a6 6 0 0 1 6-6h14l6 6h24a6 6 0 0 1 6 6v26a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="currentColor" opacity=".35"></path></svg>';
-            const t = document.createElement('div');
-            t.textContent = this.state.currentMode === 'trash' ? '沒有最近刪除的項目' : '這裡還沒有檔案';
-            const sub = document.createElement('div');
-            sub.className = 'w-muted';
-            sub.style.fontSize = '13px';
-            sub.textContent = this.state.currentMode === 'drive' ? '按右上角「＋ 新增」上傳檔案或建立資料夾' : '';
-            empty.append(t, sub);
-            exp.replaceChildren(empty);
+            exp.replaceChildren(axisState('empty',
+                this.state.currentMode === 'trash' ? '沒有最近刪除的項目' : '這裡還沒有檔案',
+                this.state.currentMode === 'drive' ? '按「＋ 新增」上傳檔案或建立資料夾。' : ''));
             return;
         }
 
@@ -207,10 +182,12 @@ const NASManager = {
         const item = document.createElement('div');
         item.className = grid ? 'card file-card fx-card' : 'file-list-item fx-row';
         item.tabIndex = 0;
-        item.setAttribute('role', 'button');
+        // 卡片裡還有星號與選單按鈕，不能宣告成 button（按鈕不可巢狀）
+        item.setAttribute('role', 'group');
+        item.setAttribute('aria-label', `${f.name}，按 Enter 開啟`);
         const open = f.is_dir ? () => this.loadFiles(fullPath) : () => this.previewFile(fullPath, f.ext, owner);
         item.addEventListener('click', open);
-        item.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+        item.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === item) open(); });
         item.oncontextmenu = (e) => this.showContextMenu(e, fullPath, f.is_dir, f.ext, owner);
 
         const star = document.createElement('button');
@@ -337,7 +314,7 @@ const NASManager = {
         document.getElementById('cm-restore').style.display = (mode === 'trash') ? 'flex' : 'none';
         document.getElementById('cm-trash').style.display = (mode === 'drive') ? 'flex' : 'none';
         document.getElementById('cm-del').style.display = (mode === 'trash') ? 'flex' : 'none';
-        document.getElementById('cm-open').innerText = isDir ? '📂 開啟資料夾' : '🔍 預覽檔案';
+        document.querySelector('#cm-open span').textContent = isDir ? '開啟資料夾' : '預覽檔案';
     },
 
     async cmAction(act) {
@@ -362,7 +339,7 @@ const NASManager = {
                 } 
             }
         } catch (err) {
-            alert("操作失敗：" + err.message);
+            toastText("操作失敗：" + err.message, 'error');
         }
     },
 
@@ -401,7 +378,7 @@ const NASManager = {
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(u), 100);
             } else {
-                alert("下載失敗");
+                toastText("下載失敗", 'error');
             }
         } catch (err) { console.error(err); }
     },
@@ -422,7 +399,7 @@ const NASManager = {
     async confirmMkdir() {
         const input = document.getElementById('mkdir-name');
         const name = (input ? input.value.trim() : "");
-        if (!name) return alert("請輸入名稱");
+        if (!name) return toastText("請輸入名稱", 'error');
         
         try {
             const res = await authFetch('/api/nas/mkdir', {
@@ -436,15 +413,15 @@ const NASManager = {
                 this.loadFiles(this.state.currentPath);
             } else {
                 const err = await res.json().catch(() => ({}));
-                alert("建立失敗：" + (err.detail || "名稱衝突或權限不足"));
+                toastText("建立失敗：" + (err.detail || "名稱衝突或權限不足"), 'error');
             }
-        } catch (err) { alert("連線錯誤"); }
+        } catch (err) { toastText("連線錯誤", 'error'); }
     },
 
     async openShare(path) {
         try {
             const res = await authFetch('/api/nas/users');
-            if (!res.ok) return alert("無法獲取使用者列表");
+            if (!res.ok) return toastText("無法獲取使用者列表", 'error');
             
             const users = await res.json();
             const sel = document.getElementById('share-user-select');
@@ -468,7 +445,7 @@ const NASManager = {
         const modal = document.getElementById('modal-share');
         const path = modal.getAttribute('data-path');
         const target = document.getElementById('share-user-select').value;
-        if (!target) return alert('請選擇對象');
+        if (!target) return toastText('請選擇對象', 'error');
         
         try {
             const res = await authFetch('/api/nas/share', {
@@ -477,7 +454,7 @@ const NASManager = {
                 body: JSON.stringify({path: path, target_user: target})
             });
             if (res.ok) modal.style.display = 'none';
-            else alert("共用設定失敗");
+            else toastText("共用設定失敗", 'error');
         } catch (err) { console.error(err); }
     },
 
@@ -544,13 +521,13 @@ const NASManager = {
             } else {
                 let detail = "上傳失敗";
                 try { detail = JSON.parse(xhr.responseText).detail || detail; } catch(e) {}
-                alert("錯誤：" + detail);
+                toastText("錯誤：" + detail, 'error');
                 if (mon) mon.style.display = 'none';
             }
         };
         
         xhr.onerror = () => {
-            alert('網路連線錯誤，上傳失敗');
+            toastText('網路連線錯誤，上傳失敗', 'error');
             if (mon) mon.style.display = 'none';
         };
         

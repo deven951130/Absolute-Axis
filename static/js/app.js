@@ -27,6 +27,7 @@ const App = {
         }
 
         // 2. 無論組件載入是否全部成功，都必須執行 boot()
+        if (window.Stage) Stage.ready();
         this.boot();
     },
 

@@ -176,6 +176,12 @@ function _mvRenderStatus(data) {
 function _mvRenderError(msg) {
     const sub = document.getElementById('mv-banner-sub');
     if (sub) sub.textContent = msg;
+    const title = document.getElementById('mv-banner-title');
+    if (title) title.textContent = '讀不到伺服器狀態';
+    const dot = document.getElementById('mv-banner-dot');
+    if (dot) dot.style.background = 'var(--danger-color)';
+    const desc = document.getElementById('mv-desc-display');
+    if (desc && desc.textContent === '載入中…') desc.textContent = '暫時讀不到模組包說明。';
     const el = document.getElementById('mv-last-update');
     if (el) el.textContent = new Date().toLocaleTimeString('zh-TW');
 }
@@ -332,19 +338,16 @@ window.mvTriggerUpload = function(type) {
 async function loadPackLibrary() {
     const container = document.getElementById('mv-pack-list');
     if (!container) return;
-    const note = (text, tone = 'ios-muted') => container.replaceChildren(
-        h('div', { class: 'ios-row static' }, h('span', { class: `ios-label ${tone}`, text })));
-    note('載入中…');
     try {
         const res = await authFetch('/api/minecraft/packs');
         if (!res.ok) {
-            note('函式庫載入失敗', 'mv-bad');
+            container.replaceChildren(axisState('error', '讀不到模組包函式庫', '', { retry: loadPackLibrary }));
             return;
         }
         const data = await res.json();
         renderPackList(data.packs || []);
     } catch (e) {
-        note('函式庫載入失敗：連線錯誤', 'mv-bad');
+        container.replaceChildren(axisState('error', '讀不到模組包函式庫', '請檢查網路連線。', { retry: loadPackLibrary }));
     }
 }
 
@@ -355,8 +358,7 @@ function renderPackList(packs) {
     const container = document.getElementById('mv-pack-list');
     if (!container) return;
     if (!packs.length) {
-        container.replaceChildren(h('div', { class: 'ios-row static' },
-            h('span', { class: 'ios-label ios-muted', text: '函式庫是空的，請先上傳模組包。' })));
+        container.replaceChildren(axisState('empty', '函式庫是空的', '先上傳伺服器模組包，之後就能在這裡切換。'));
         return;
     }
     container.replaceChildren(...packs.map((pack) => {

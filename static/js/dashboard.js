@@ -42,6 +42,7 @@ function initCharts() {
 async function pollMetrics() {
     try {
         const s = await authFetch('/api/system/metrics');
+        axisStale(!s.ok);
         if (s.ok) {
             const d = await s.json();
 
@@ -98,6 +99,7 @@ async function pollMetrics() {
         }
     } catch (e) {
         console.error("Metrics polling error:", e);
+        axisStale(true);
     } finally {
         if (window._metricsTimer) clearTimeout(window._metricsTimer);
         window._metricsTimer = setTimeout(pollMetrics, 5000);
@@ -127,17 +129,15 @@ async function pollSensors() {
                 if (mcStatus) {
                     if (d.minecraft.paused) {
                         // 沒人玩、自動暫停省電中；有人連線就會醒來（DeviceHub FR-19c）
-                        mcStatus.innerText = '◐ 省電中（有人連線就會醒來）';
-                        mcStatus.style.background = 'var(--accent-color)';
-                        mcStatus.style.color = 'var(--on-accent)';
+                        mcStatus.textContent = '省電中';
+                        mcStatus.title = '有人連線就會醒來';
+                        mcStatus.className = 'pill info';
                     } else if (d.minecraft.online) {
-                        mcStatus.innerText = '● 連線中 (Online)';
-                        mcStatus.style.background = 'var(--success-color)';
-                        mcStatus.style.color = 'var(--on-accent)';
+                        mcStatus.textContent = '連線中';
+                        mcStatus.className = 'pill ok';
                     } else {
-                        mcStatus.innerText = '○ 離線 (Offline)';
-                        mcStatus.style.background = 'var(--off-color)';
-                        mcStatus.style.color = 'var(--text-main)';
+                        mcStatus.textContent = '離線';
+                        mcStatus.className = 'pill bad';
                     }
                 }
                 if (mcIp) mcIp.innerText = d.minecraft.ip !== 'Unknown' ? `${d.minecraft.ip}:${d.minecraft.port}` : '--';
@@ -173,10 +173,10 @@ async function pollGithub() {
             if (sTime) {
                 const now = new Date();
                 sTime.innerText = g.online
-                    ? `Last Sync: ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`
-                    : 'Last Sync: Offline';
+                    ? `上次同步：${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`
+                    : '目前連不到 GitHub';
             }
-            if (stars) stars.innerText = `⭐ ${g.stars}`;
+            if (stars) stars.innerText = `★ ${g.stars}`;
         }
     } catch (e) {
         console.error("GitHub polling error:", e);
@@ -204,6 +204,11 @@ function renderLogs(logs) {
 
     const filterText = (document.getElementById('log-search-input')?.value || '').toLowerCase().trim();
     const filtered = logs.filter(x => String(x).toLowerCase().includes(filterText));
+
+    if (!filtered.length) {
+        logBox.replaceChildren(axisState('empty', filterText ? '沒有符合的紀錄' : '還沒有系統紀錄', filterText ? '換個關鍵字試試。' : ''));
+        return;
+    }
 
     // 紀錄內容含使用者輸入（廣播訊息、上傳檔名…）：只用 textContent，標籤用獨立的 span
     logBox.replaceChildren(...filtered.map(x => {
@@ -241,6 +246,8 @@ async function pollServices() {
             const logs = await l.json();
             window._cachedLogs = logs;
             renderLogs(logs);
+        } else if (!window._cachedLogs) {
+            document.getElementById('terminal-logs')?.replaceChildren(axisState('error', '讀不到系統紀錄', '每 5 秒會自動重試。'));
         }
 
         const sv = await authFetch('/api/services_status');
@@ -248,10 +255,14 @@ async function pollServices() {
             const svcs = await sv.json();
             const svcList = document.getElementById('svc-list');
             if (svcList) {
-                svcList.replaceChildren(...svcs.map(x => h('div', { class: 'svc-row' },
+                if (!svcs.length) svcList.replaceChildren(axisState('empty', '沒有監測中的服務'));
+                else svcList.replaceChildren(...svcs.map(x => h('div', { class: 'svc-row' },
                     h('span', { text: x.name }),
-                    h('span', { class: `svc-state ${x.online ? 'ok' : 'bad'}`, text: `● ${x.online ? '正常' : '離線'}` }))));
+                    h('span', { class: `svc-state ${x.online ? 'ok' : 'bad'}`, text: x.online ? '正常' : '離線' }))));
             }
+        } else {
+            const svcList = document.getElementById('svc-list');
+            if (svcList && svcList.querySelector('.skel')) svcList.replaceChildren(axisState('error', '讀不到服務狀態', '會自動重試。'));
         }
     } catch (e) {
         console.error("Services polling error:", e);
@@ -290,8 +301,11 @@ function startPolling() {
 }
 
 async function loadSpecs() {
-    const res = await authFetch('/api/sys_config');
-    if (!res.ok) return;
+    const box = document.getElementById('sys-specs-grid');
+    const failed = () => box && box.replaceChildren(axisState('error', '讀不到伺服器規格', '', { retry: loadSpecs }));
+    let res;
+    try { res = await authFetch('/api/sys_config'); } catch (_) { failed(); return; }
+    if (!res.ok) { failed(); return; }
     const s = await res.json();
     const ks = [['作業系統','os'],['Python','python'],['CPU 核心','cpu_cores'],['記憶體','ram_total'],['主機名稱','hostname'],['開機時間','boot_time'],['GPU','gpu']];
     const el = document.getElementById('sys-specs-grid');
@@ -327,27 +341,14 @@ window.switchTerminalTab = function(tab) {
     const annContent = document.getElementById('terminal-ann-content');
     const logSearchInput = document.getElementById('log-search-input');
     
+    if (tabLogTitle) tabLogTitle.setAttribute('aria-pressed', String(tab === 'log'));
+    if (tabAnnTitle) tabAnnTitle.setAttribute('aria-pressed', String(tab === 'ann'));
+
     if (tab === 'log') {
-        if (tabLogTitle) {
-            tabLogTitle.style.color = 'var(--accent-color)';
-            tabLogTitle.style.borderBottom = '2px solid var(--accent-color)';
-        }
-        if (tabAnnTitle) {
-            tabAnnTitle.style.color = 'var(--text-muted)';
-            tabAnnTitle.style.borderBottom = 'none';
-        }
         if (logContent) logContent.style.display = 'flex';
         if (annContent) annContent.style.display = 'none';
         if (logSearchInput) logSearchInput.style.display = 'block';
     } else if (tab === 'ann') {
-        if (tabLogTitle) {
-            tabLogTitle.style.color = 'var(--text-muted)';
-            tabLogTitle.style.borderBottom = 'none';
-        }
-        if (tabAnnTitle) {
-            tabAnnTitle.style.color = 'var(--accent-color)';
-            tabAnnTitle.style.borderBottom = '2px solid var(--accent-color)';
-        }
         if (logContent) logContent.style.display = 'none';
         if (annContent) annContent.style.display = 'flex';
         if (logSearchInput) logSearchInput.style.display = 'none';
@@ -359,17 +360,16 @@ window.switchTerminalTab = function(tab) {
 async function loadAnnouncements() {
     const annBox = document.getElementById('terminal-announcements');
     if (!annBox) return;
-    const note = (text, cls) => annBox.replaceChildren(h('div', { class: cls, text }));
 
     try {
         const res = await authFetch('/api/system/announcements');
         if (!res.ok) {
-            note('無法載入公告。', 'ann-note bad');
+            annBox.replaceChildren(axisState('error', '無法載入公告', '', { retry: loadAnnouncements }));
             return;
         }
         const anns = await res.json();
         if (!anns.length) {
-            note('目前沒有公告。', 'ann-note');
+            annBox.replaceChildren(axisState('empty', '目前沒有公告'));
             return;
         }
         annBox.replaceChildren(...anns.map(x => h('div', { class: 'ann-item' },
@@ -380,7 +380,7 @@ async function loadAnnouncements() {
         annBox.scrollTop = annBox.scrollHeight;
     } catch (e) {
         console.error("Failed to load announcements:", e);
-        note('載入公告時發生錯誤。', 'ann-note bad');
+        annBox.replaceChildren(axisState('error', '載入公告時發生錯誤', '', { retry: loadAnnouncements }));
     }
 }
 

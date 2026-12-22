@@ -12,9 +12,9 @@ function _gigDetail(data, fallback) {
     return typeof (data && data.detail) === 'string' ? data.detail : fallback;
 }
 
-function _gigNote(text) {
+function _gigNote(kind, title, text = '') {
     const container = document.getElementById('gigs-list-container');
-    if (container) container.replaceChildren(h('p', { class: 'w-muted post-empty', text }));
+    if (container) container.replaceChildren(axisState(kind, title, text, { retry: kind === 'error' ? loadGigs : null, boxed: true }));
 }
 
 async function loadGigs() {
@@ -29,14 +29,14 @@ async function loadGigs() {
     try {
         const res = await authFetch('/api/gigs');
         if (!res.ok) {
-            _gigNote('無法取得案件清單');
+            _gigNote('error', '讀不到案件清單');
             return;
         }
         window.allGigsCache = await res.json();
         renderGigsList();
     } catch (e) {
         console.error('Failed to load gigs:', e);
-        _gigNote('載入案件時發生錯誤');
+        _gigNote('error', '讀不到案件清單');
     }
 }
 
@@ -62,7 +62,7 @@ function renderGigsList() {
         ? g.status === 'Completed' || g.status === 'Rejected'
         : g.status === 'Open' || g.status === 'Assigned');
     if (!gigs.length) {
-        _gigNote(currentGigTab === 'completed' ? '目前沒有已結束的委託。' : '目前沒有進行中的委託。');
+        _gigNote('empty', currentGigTab === 'completed' ? '沒有已結束的委託' : '沒有進行中的委託', currentGigTab === 'completed' ? '' : '填好表單就能發佈第一個案件。');
         return;
     }
     const token = localStorage.getItem('axis_token');

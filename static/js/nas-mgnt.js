@@ -125,8 +125,7 @@ async function refreshNASHardware() {
     try {
         const res = await authFetch('/api/system/hardware');
         if (!res.ok) {
-            console.warn("Hardware API not ready or access denied.");
-            return;
+            throw new Error(`HTTP ${res.status}`);
         }
         const d = await res.json();
 
@@ -135,9 +134,7 @@ async function refreshNASHardware() {
         if (disksBox) {
             disksBox.replaceChildren();
             if (d.disks.length === 0) {
-                const empty = nasEl('section', 'widget nas-disk');
-                empty.appendChild(nasEl('p', 'w-muted nas-info', d.disks_error || '沒有偵測到硬碟。'));
-                disksBox.appendChild(empty);
+                disksBox.appendChild(axisState(d.disks_error ? 'error' : 'empty', '沒有偵測到硬碟', d.disks_error || '', { boxed: true }));
             }
             d.disks.forEach(disk => disksBox.appendChild(nasDiskCard(disk)));
         }
@@ -154,6 +151,12 @@ async function refreshNASHardware() {
         set('det-docker', d.details.docker || '無法取得');
     } catch (e) {
         console.error("NAS Hardware refresh error:", e);
+        // 已經有資料時保留舊畫面；第一次就失敗才顯示錯誤
+        const box = document.getElementById('nas-disks');
+        if (box && !box.querySelector('.nas-disk')) {
+            box.replaceChildren(axisState('error', '讀不到硬碟資訊', '每 30 秒會自動重試。', { retry: refreshNASHardware, boxed: true }));
+            document.getElementById('nas-pools')?.replaceChildren(nasEl('p', 'w-muted nas-info', '讀不到儲存池狀態'));
+        }
     }
 }
 

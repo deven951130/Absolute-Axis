@@ -65,7 +65,7 @@
         <button type="button" class="ios-back" onclick="closeSettingPanel()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>設定</button>
         <h2 class="ios-title">伺服器規格與核心資訊</h2>
         <div id="sys-specs-grid" class="ios-list">
-            <div class="ios-row static"><span class="ios-label ios-muted">讀取中…</span></div>
+            <span class="sr-only">載入中</span><div class="ios-row static"><i class="skel w80"></i></div><div class="ios-row static"><i class="skel w80"></i></div><div class="ios-row static"><i class="skel w80"></i></div><div class="ios-row static"><i class="skel w80"></i></div>
         </div>
     </div>
 
@@ -128,6 +128,14 @@
                 <button type="button" class="ios-swatch" data-theme="purple" style="--sw:#9F6CF0" onclick="window.pickAccent('purple')"><i></i>紫晶</button>
             </div>
         </div>
+        <p class="ios-caption">動態</p>
+        <div class="ios-list">
+            <label class="ios-row">
+                <span class="ios-label">動態效果</span>
+                <input type="checkbox" class="ios-switch" id="set-motion" checked onchange="Stage.setMotion(this.checked)">
+            </label>
+        </div>
+        <p class="ios-footnote">關閉後，背景與換頁不再移動。系統已開啟「減少動態效果」時，這裡不論開關都會保持靜止。</p>
         <p class="ios-footnote">強調色用在按鈕、選取狀態與圖表；右上角的圓形按鈕也可以快速切換深色／淺色。</p>
     </div>
 </div>
