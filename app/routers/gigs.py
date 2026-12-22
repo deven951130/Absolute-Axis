@@ -12,7 +12,7 @@ from app import boss_hub, gig_notify
 router = APIRouter(prefix="/api/gigs", tags=["gigs"])
 
 @router.get("")
-def list_gigs(db: Session = Depends(get_db)):
+def list_gigs(user: dict = Depends(get_current_user_obj_optional), db: Session = Depends(get_db)):
     gigs = db.query(Gig).order_by(Gig.id.desc()).all()
     res = []
     for g in gigs:
@@ -25,7 +25,7 @@ def list_gigs(db: Session = Depends(get_db)):
             "worker": g.worker,
             "status": g.status,
             "reject_reason": g.reject_reason,
-            "contact": g.contact,
+            "contact": g.contact if user else None,  # 只給登入者看（docs/specs/gig-notify.md §4）
             "created_at": g.created_at.isoformat()
         })
     return res
