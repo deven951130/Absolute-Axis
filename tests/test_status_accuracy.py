@@ -1,4 +1,4 @@
-"""室溫離線判斷與系統紀錄時區。
+"""室溫離線判斷，以及系統紀錄、接案、客戶反饋的顯示時區。
 
 在子行程執行：test_devicehub_module.py 會用假的 app.utils 取代真的，同行程載入 app 會互相影響；
 時區也要在行程啟動前用 TZ 設定。
@@ -65,4 +65,29 @@ class Q:
     def all(self): return [row]
 db = N(query=lambda m: Q())
 assert S.get_logs(user={"role": "Administrator"}, db=db) == ["[21:05:09] [demo] SYSTEM: x"]
+""", tz="CST-8")
+
+
+def test_gigs_and_feedback_show_local_time():
+    run("""
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from app.database import Base, Feedback, Gig, GigNotification
+from app.routers import assistant, feedback, gigs
+engine = create_engine("sqlite://", poolclass=StaticPool); Base.metadata.create_all(engine)
+db = sessionmaker(bind=engine)()
+at = datetime(2026, 12, 22, 17, 5, 9, 123456)      # 台灣已經是 23 日凌晨
+db.add_all([
+    Gig(title="t", description="d", budget=1, creator="demo", status="Open", created_at=at),
+    GigNotification(gig_id=1, recipient="demo", kind="accepted", message="m", created_at=at),
+    Feedback(title="t", content="c", creator="demo", category="bug", created_at=at)])
+db.commit()
+me = {"username": "demo", "role": "Member"}
+want = "2026-12-23T01:05:09+08:00"
+assert gigs.list_gigs(user=None, db=db)[0]["created_at"] == want
+assert gigs.my_notifications(user=me, db=db)[0]["created_at"] == want
+assert feedback.list_feedbacks(user=me, db=db)[0]["created_at"] == want
+assert "建立於 2026-12-23" in assistant.company_context(db)
+assert db.query(Gig).first().created_at == at       # 資料庫不變
 """, tz="CST-8")

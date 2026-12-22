@@ -5,6 +5,7 @@ from typing import List
 
 from app.database import get_db, Feedback
 from app.models import FeedbackCreate, FeedbackResolve
+from app.timefmt import local_iso
 from app.utils import get_current_user_obj, log_event
 
 router = APIRouter(prefix="/api/feedbacks", tags=["feedbacks"])
@@ -28,7 +29,7 @@ def list_feedbacks(user: dict = Depends(get_current_user_obj), db: Session = Dep
             "category": f.category,
             "status": f.status,
             "response": f.response,
-            "created_at": f.created_at.isoformat()
+            "created_at": local_iso(f.created_at)
         })
     return res
 

@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.config import SYS_ROOT
 from app.database import get_db, Gig, Feedback, User
+from app.timefmt import to_local
 from app.utils import require_admin, log_event
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -168,7 +169,7 @@ def company_context(db: Session) -> str:
     lines = [f"接案：共 {len(gigs)} 件，" + "、".join(f"{s} {n} 件（預算合計 {budget[s]}）" for s, n in by_status.items())]
     for g in gigs[:8]:
         lines.append(f"  - #{g.id}「{g.title}」狀態 {g.status}，預算 {g.budget}，"
-                     f"接案者 {g.worker or '無'}，建立於 {g.created_at:%Y-%m-%d}")
+                     f"接案者 {g.worker or '無'}，建立於 {to_local(g.created_at):%Y-%m-%d}")
     fbs = db.query(Feedback).order_by(Feedback.id.desc()).all()
     fb_status = Counter(f.status for f in fbs)
     lines.append(f"意見反饋：共 {len(fbs)} 則，" + "、".join(f"{s} {n} 則" for s, n in fb_status.items()))

@@ -6,6 +6,7 @@ from typing import List
 
 from app.database import get_db, Gig, GigNotification
 from app.models import GigCreate, GigReject
+from app.timefmt import local_iso
 from app.utils import get_current_user_obj, get_current_user_obj_optional, require_admin, log_event
 from app import boss_hub, gig_notify
 
@@ -26,7 +27,7 @@ def list_gigs(user: dict = Depends(get_current_user_obj_optional), db: Session =
             "status": g.status,
             "reject_reason": g.reject_reason,
             "contact": g.contact if user else None,  # 只給登入者看（docs/specs/gig-notify.md §4）
-            "created_at": g.created_at.isoformat()
+            "created_at": local_iso(g.created_at)
         })
     return res
 
@@ -158,7 +159,7 @@ def _notification_dict(n: GigNotification, with_email: bool = False) -> dict:
         "kind": n.kind,
         "message": n.message,
         "read": bool(n.read),
-        "created_at": n.created_at.isoformat() if n.created_at else None,
+        "created_at": local_iso(n.created_at) if n.created_at else None,
     }
     if with_email:
         d["recipient_email"] = n.recipient_email

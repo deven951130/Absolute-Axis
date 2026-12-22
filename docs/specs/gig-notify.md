@@ -56,7 +56,7 @@
 | `message` | 通知內文（見 §6） |
 | `read` | 0／1 |
 | `external_status` | 登入單主 `none`；訪客 `held`（待寄，未寄出） |
-| `created_at` | 建立時間 |
+| `created_at` | 建立時間（資料庫存 UTC；API 回傳伺服器時區，例 `2026-12-22T21:05:09+08:00`） |
 
 API：
 
