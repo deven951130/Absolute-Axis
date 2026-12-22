@@ -265,16 +265,22 @@ async function loadDeviceHub(force = false) {
         return;
     }
     if (!_dhVisible() || (DH.loading && !force)) return;
+    const showHome = (on) => { home.hidden = !on; if (legacy) legacy.hidden = on; };
+    // 第一次讀取：直接顯示 DeviceHub 的版面和骨架，不先閃一下沒有 DeviceHub 時的環境卡
+    if (!DH.data && !DH.triedHome && localStorage.getItem('axis-dh') !== 'off') {
+        const card = () => _dhEl('div', { class: 'skel-card', 'aria-hidden': 'true' }, _dhEl('i', { class: 'skel w50' }), _dhEl('i', { class: 'skel big' }), _dhEl('i', { class: 'skel w80' }));
+        document.getElementById('dh-devices').replaceChildren(card(), card(), card());
+        home.classList.add('is-loading');
+        showHome(true);
+    }
+    DH.triedHome = true;  // 之後每 5 秒的重試不再閃骨架
     DH.loading = true;
     try {
         const res = await authFetch('/api/devicehub/summary');
-        if (!res.ok) return;
+        if (!res.ok) { if (!DH.data) showHome(false); return; }
         const data = await res.json();
-        if (!data.configured) {
-            home.hidden = true;
-            if (legacy) legacy.hidden = false;
-            return;
-        }
+        localStorage.setItem('axis-dh', data.configured ? 'on' : 'off');
+        if (!data.configured) { showHome(false); return; }
         if (data.error) {
             DH.data = { ...(DH.data || {}), error: data.error };
         } else {
@@ -286,12 +292,12 @@ async function loadDeviceHub(force = false) {
                 DH.controls = { ok: false, error: 'control_not_configured' };
             }
         }
-        home.hidden = false;
-        if (legacy) legacy.hidden = true;
+        home.classList.remove('is-loading');
+        showHome(true);
         _dhRender();
         _dhLoadPower();
     } catch (e) {
-        // authFetch 已顯示網路錯誤
+        if (!DH.data) showHome(false);  // authFetch 已顯示網路錯誤
     } finally {
         DH.loading = false;
     }
@@ -1043,12 +1049,24 @@ async function loadDeviceHubDashboard(force = false) {
     if (!_dhIsAdmin()) { quick.hidden = true; devices.hidden = true; return; }
     const view = document.querySelector('.view-section.active');
     if (!view || view.id !== 'view-dashboard' || (DH.loading && !force)) return;
+    // 先把兩張卡的位置用骨架佔住，資料到了才不會把下面的卡片往下推；上次就沒設定 DeviceHub 的話不佔
+    if (!DH.data && !DH.triedDash && localStorage.getItem('axis-dh') !== 'off') {
+        const bones = (n) => Array.from({ length: n }, () => _dhEl('i', { class: 'skel dot dash-bone', 'aria-hidden': 'true' }));
+        document.getElementById('dash-quick-grid').replaceChildren(...bones(4));
+        document.getElementById('dash-dev-list').replaceChildren(...bones(3));
+        quick.hidden = false;
+        devices.hidden = false;
+    }
+    DH.triedDash = true;
     DH.loading = true;
     try {
         const res = await authFetch('/api/devicehub/summary');
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data.configured || data.error) { quick.hidden = true; devices.hidden = true; return; }
+        const data = res.ok ? await res.json() : null;
+        if (data) localStorage.setItem('axis-dh', data.configured ? 'on' : 'off');
+        if (!data || !data.configured || data.error) {
+            if (!DH.data || (data && !data.configured)) { quick.hidden = true; devices.hidden = true; }  // 有舊資料就先留著
+            return;
+        }
         DH.data = data;
         if (data.control) {
             const c = await authFetch('/api/devicehub/controls');

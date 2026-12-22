@@ -1,12 +1,6 @@
 // Absolute Axis - UI & Navigation Module
 const THEMES = ['default', 'gold', 'pink', 'green', 'red', 'purple'];
 
-function updateThemeIcon() {
-    const btn = document.getElementById('theme-toggle');
-    if (!btn) return;
-    btn.innerText = document.body.classList.contains('light-mode') ? '🌙' : '☀️';
-}
-
 function toggleTheme() {
     document.body.classList.toggle('light-mode');
     const isLight = document.body.classList.contains('light-mode');
@@ -23,7 +17,8 @@ function setTheme(theme) {
 
 const ROUTE_MAP = {
     '/main': 'dashboard',
-    '/virtal': 'virtual',
+    '/virtual': 'virtual',
+    '/virtal': 'virtual',  // 舊網址拼錯；伺服器會轉址，這裡接住瀏覽器的上一頁紀錄
     '/iot': 'smart',
     '/axcloud': 'cloud',
     '/nas': 'nas-mgnt',
@@ -41,7 +36,7 @@ const ROUTE_MAP = {
 
 const VIEW_TO_ROUTE = {
     'dashboard': '/main',
-    'virtual': '/virtal',
+    'virtual': '/virtual',
     'smart': '/iot',
     'cloud': '/axcloud',
     'nas-mgnt': '/nas',
@@ -151,24 +146,9 @@ function switchView(v, pushHistory = true) {
         }
     }
 
-    const titles = {
-        'dashboard': '戰情總覽',
-        'virtual': '虛擬化中心',
-        'cloud': '私有雲儲存',
-        'nas-mgnt': 'NAS 管理中樞',
-        'admin': '帳號管理',
-        'settings': '系統設定',
-        'metrics': '實時數據分析',
-        'multiverse': '多重宇宙',
-        'smart': '智慧宅控',
-        'gigs': '接案中樞',
-        'opensource': '開源代碼分享',
-        'feedback': '意見反饋',
-        'goals': '專案目標',
-        'assistant': '核心助手'
-    };
-    
-    document.getElementById('page-title-text').innerText = titles[v] || document.getElementById('ph-title').textContent.replace(' 尚未開放', '');
+    // 標題寫在選單連結的 data-title（index.html），外殼（shell.js）和這裡用同一份
+    document.getElementById('page-title-text').innerText = (v !== 'placeholder' && n?.querySelector('a')?.dataset.title)
+        || document.getElementById('ph-title').textContent.replace(' 尚未開放', '');
 
     // 儲存當前視圖，實現持久化
     localStorage.setItem('axis_current_view', v);
@@ -204,7 +184,21 @@ function switchView(v, pushHistory = true) {
     document.dispatchEvent(new CustomEvent('view-switched', { detail: { view: v } }));
 }
 
-// 移除舊的介紹頁導覽更新函數
+// 選單是真的連結：一般點擊在頁內切換；Ctrl／⌘／Shift／中鍵交給瀏覽器開新分頁
+document.addEventListener('click', (e) => {
+    const link = e.target instanceof Element && e.target.closest('a[data-view]');
+    if (!link || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    switchView(link.dataset.view);
+});
+
+// 「跳到主內容」：只移焦點，不改網址
+document.querySelector('.skip-link').addEventListener('click', (e) => {
+    e.preventDefault();
+    const main = document.getElementById('main-content');
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+});
 
 function openSettingPanel(id) {
     document.getElementById('settings-main').style.display = 'none';

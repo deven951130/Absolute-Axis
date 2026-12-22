@@ -22,6 +22,8 @@ async function loadSmart() {
         return;
     }
 
+    // DeviceHub 跟著同一個週期刷新（只有管理員會發請求；只在首頁可見時）；同時發出，不等溫濕度
+    if (typeof loadDeviceHub === 'function') loadDeviceHub();
     try {
         const res = await authFetch('/api/system_status');
         if (!res.ok) {
@@ -33,8 +35,6 @@ async function loadSmart() {
     } catch (e) {
         _smartRenderError(`連線失敗：${e.message}`);
     } finally {
-        // DeviceHub 跟著同一個週期刷新（只有管理員會發請求；只在首頁可見時）
-        if (typeof loadDeviceHub === 'function') loadDeviceHub();
         // 排程下一次的數據刷新 (5 秒週期)
         if (_smartRefreshTimer) clearTimeout(_smartRefreshTimer);
         _smartRefreshTimer = setTimeout(loadSmart, 5000);

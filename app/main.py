@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 import os
 from sqlalchemy import text
@@ -120,7 +120,7 @@ import time as _time
 
 @app.get("/")
 @app.get("/main")
-@app.get("/virtal")
+@app.get("/virtual")
 @app.get("/iot")
 @app.get("/axcloud")
 @app.get("/nas")
@@ -149,6 +149,12 @@ def home():
         return HTMLResponse(content=html, headers=headers)
     return HTMLResponse(content="<h1>Index.html not found in static/</h1>", status_code=404)
 
+
+
+# 舊網址拼錯（/virtal）：書籤與舊連結轉到正確的頁面
+@app.get("/virtal")
+def old_virtual_url():
+    return RedirectResponse("/virtual", status_code=301)
 
 
 @app.get("/logo.jpg")

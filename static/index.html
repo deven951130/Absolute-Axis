@@ -6,6 +6,19 @@
     <meta name="color-scheme" content="dark light">
     <meta name="theme-color" content="#0B1E3A">
     <title>Absolute Axis 絕對軸心</title>
+    <!-- 最先執行：決定晝／夜（選過照選的，第一次跟系統）、有沒有登入，並先下載要用的那一張背景圖 -->
+    <script>
+        (function () {
+            var d = document.documentElement, ls = localStorage;
+            var day = (ls.getItem('axis-bg-mode') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'light';
+            if (day) d.dataset.theme = 'day';
+            if (ls.getItem('axis_token')) d.classList.add('has-session');
+            var l = document.createElement('link');
+            l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high';
+            l.href = '/static/assets/axis-bg-' + (day ? 'day' : 'night') + (matchMedia('(max-aspect-ratio: 1/1)').matches ? '-mobile' : '') + '.webp';
+            document.head.appendChild(l);
+        })();
+    </script>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,18 +29,12 @@
     <link rel="stylesheet" href="/static/css/axis-theme.css?v=AXIS_VER">
     <link rel="stylesheet" href="/static/css/stage.css?v=AXIS_VER">
     <!-- Third-party scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
-    <!-- 先決定晝／夜，避免閃一下另一個主題、也不會多下載另一張圖 -->
-    <script>
-        // 選過就照選的；第一次跟系統的深淺色
-        if ((localStorage.getItem('axis-bg-mode') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')) === 'light') {
-            document.documentElement.dataset.theme = 'day';
-            document.body.classList.add('light-mode');
-        }
-    </script>
+    <script>if (document.documentElement.dataset.theme === 'day') document.body.classList.add('light-mode');</script>
+    <a class="skip-link" href="#main-content">跳到主內容</a>
 
     <!-- 導覽圖示（雙色：線條跟著文字色，ico-d＝淡色填充、ico-a／ico-al＝領巾色點綴；樣式在 stage.css） -->
     <svg class="sprite" aria-hidden="true">
@@ -51,15 +58,16 @@
     <div class="scene" aria-hidden="true"><div class="scene-photo"></div><div class="scene-veil"></div></div>
 
     <!-- 登入驗證層 (核心組件) -->
-    <div id="login-overlay" class="login-overlay" onclick="if(event.target === this) hideLoginOverlay()">
+    <div id="login-overlay" class="login-overlay">
+        <button type="button" id="login-theme" class="round-btn login-theme" onclick="toggleTheme()" aria-label="切換晝／夜"><svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.700l1.4-1.4"></path></svg><svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg></button>
         <div class="login-glow" aria-hidden="true"><i></i><i></i><i></i></div>
         <section id="auth-card" class="login-card" aria-labelledby="auth-title">
-            <button type="button" class="login-close" onclick="hideLoginOverlay()" aria-label="關閉">&times;</button>
-
             <!-- method="post"：萬一腳本沒載入，密碼也不會跑到網址列 -->
             <form id="auth-form" method="post" onsubmit="handleAuthSubmit(event)" novalidate>
-                <img class="login-logo" src="/logo.jpg" alt="">
-                <h2 id="auth-title" class="login-title">Absolute Axis</h2>
+                <div class="login-brand">
+                    <img class="login-logo" src="/static/assets/axis-mark.webp" width="64" height="64" alt="">
+                    <h2 id="auth-title" class="login-title">Absolute Axis<small>絕對軸心</small></h2>
+                </div>
 
                 <div id="auth-tabs" class="login-tabs" role="group" aria-label="登入或註冊" data-mode="login">
                     <button type="button" id="tab-login-btn" onclick="toggleAuthMode('login')" aria-pressed="true">登入系統</button>
@@ -80,6 +88,7 @@
 
                 <div id="auth-msg" class="login-msg" role="alert" hidden></div>
                 <button type="submit" id="auth-action-btn" class="btn btn-primary"><span class="login-spin" aria-hidden="true"></span><span id="auth-action-label">登入</span></button>
+                <button type="button" id="auth-forgot" class="login-forgot">忘記密碼？</button>
                 <span id="auth-status" class="login-sr" role="status"></span>
             </form>
 
@@ -93,31 +102,31 @@
 
     <!-- 左側導覽列 -->
     <aside class="sidebar" aria-label="導覽">
-        <div class="brand" onclick="switchView('dashboard')" role="link" tabindex="0" aria-label="回到總覽">
-            <div class="logo-box"><img src="/logo.jpg" alt=""></div>
+        <a class="brand" href="/main" data-view="dashboard" aria-label="Absolute Axis，回到總覽">
+            <span class="logo-box"><img src="/static/assets/axis-mark.webp" alt=""></span>
             <span class="brand-name">Absolute Axis</span>
-        </div>
+        </a>
         <label class="side-search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
             <input type="search" id="nav-search" placeholder="搜尋" aria-label="搜尋功能" oninput="filterNav(this.value)">
         </label>
         <div class="sidebar-nav-container">
             <ul class="nav-menu">
-                <li class="nav-item active" id="nav-dashboard" onclick="switchView('dashboard')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-dashboard"></use></svg></span><span class="nav-label">總覽</span></span></li>
-                <li class="nav-item" id="nav-smart" onclick="switchView('smart')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-smart"></use></svg></span><span class="nav-label">智慧宅控</span></span></li>
-                <li class="nav-item" id="nav-virtual" onclick="switchView('virtual')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-virtual"></use></svg></span><span class="nav-label">虛擬化中心</span></span></li>
-                <li class="nav-item" id="nav-cloud" onclick="switchView('cloud')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-cloud"></use></svg></span><span class="nav-label">私有雲</span></span></li>
-                <li class="nav-item" id="nav-nas-mgnt" onclick="switchView('nas-mgnt')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-nas"></use></svg></span><span class="nav-label">NAS 管理</span></span></li>
-                <li class="nav-item" id="nav-metrics" onclick="switchView('metrics')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-metrics"></use></svg></span><span class="nav-label">實時數據</span></span></li>
-                <li class="nav-item" id="nav-ai" onclick="switchView('assistant')" style="display:none"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-assistant"></use></svg></span><span class="nav-label">核心助手</span></span></li>
-                <li class="nav-item" id="nav-multiverse" onclick="switchView('multiverse')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-multiverse"></use></svg></span><span class="nav-label">多重宇宙</span></span></li>
-                <li class="nav-item" id="nav-gigs" onclick="switchView('gigs')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-gigs"></use></svg></span><span class="nav-label">接案中樞</span></span></li>
-                <li class="nav-item" id="nav-opensource" onclick="switchView('opensource')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-opensource"></use></svg></span><span class="nav-label">開源分享</span></span></li>
+                <li class="nav-item active" id="nav-dashboard"><a class="nav-row" href="/main" data-view="dashboard" data-title="戰情總覽"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-dashboard"></use></svg></span><span class="nav-label">總覽</span></a></li>
+                <li class="nav-item" id="nav-smart"><a class="nav-row" href="/iot" data-view="smart" data-title="智慧宅控"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-smart"></use></svg></span><span class="nav-label">智慧宅控</span></a></li>
+                <li class="nav-item" id="nav-virtual"><a class="nav-row" href="/virtual" data-view="virtual" data-title="虛擬化中心"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-virtual"></use></svg></span><span class="nav-label">虛擬化中心</span></a></li>
+                <li class="nav-item" id="nav-cloud"><a class="nav-row" href="/axcloud" data-view="cloud" data-title="私有雲儲存"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-cloud"></use></svg></span><span class="nav-label">私有雲</span></a></li>
+                <li class="nav-item" id="nav-nas-mgnt"><a class="nav-row" href="/nas" data-view="nas-mgnt" data-title="NAS 管理中樞"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-nas"></use></svg></span><span class="nav-label">NAS 管理</span></a></li>
+                <li class="nav-item" id="nav-metrics"><a class="nav-row" href="/livedata" data-view="metrics" data-title="實時數據分析"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-metrics"></use></svg></span><span class="nav-label">實時數據</span></a></li>
+                <li class="nav-item" id="nav-ai" style="display:none"><a class="nav-row" href="/axai" data-view="assistant" data-title="核心助手"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-assistant"></use></svg></span><span class="nav-label">核心助手</span></a></li>
+                <li class="nav-item" id="nav-multiverse"><a class="nav-row" href="/multiverse" data-view="multiverse" data-title="多重宇宙"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-multiverse"></use></svg></span><span class="nav-label">多重宇宙</span></a></li>
+                <li class="nav-item" id="nav-gigs"><a class="nav-row" href="/gigs" data-view="gigs" data-title="接案中樞"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-gigs"></use></svg></span><span class="nav-label">接案中樞</span></a></li>
+                <li class="nav-item" id="nav-opensource"><a class="nav-row" href="/code-share" data-view="opensource" data-title="開源代碼分享"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-opensource"></use></svg></span><span class="nav-label">開源分享</span></a></li>
                 <li class="nav-heading" aria-hidden="true">系統</li>
-                <li class="nav-item" id="nav-admin" onclick="switchView('admin')" style="display:none"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-admin"></use></svg></span><span class="nav-label">帳號管理</span></span></li>
-                <li class="nav-item" id="nav-goals" onclick="switchView('goals')" style="display:none"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-goals"></use></svg></span><span class="nav-label">專案目標</span></span></li>
-                <li class="nav-item" id="nav-settings" onclick="switchView('settings')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-settings"></use></svg></span><span class="nav-label">系統設定</span></span></li>
-                <li class="nav-item" id="nav-feedback" onclick="switchView('feedback')"><span class="nav-row"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-feedback"></use></svg></span><span class="nav-label">問題反饋</span></span></li>
+                <li class="nav-item" id="nav-admin" style="display:none"><a class="nav-row" href="/idmanage" data-view="admin" data-title="帳號管理"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-admin"></use></svg></span><span class="nav-label">帳號管理</span></a></li>
+                <li class="nav-item" id="nav-goals" style="display:none"><a class="nav-row" href="/goals" data-view="goals" data-title="專案目標"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-goals"></use></svg></span><span class="nav-label">專案目標</span></a></li>
+                <li class="nav-item" id="nav-settings"><a class="nav-row" href="/system" data-view="settings" data-title="系統設定"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-settings"></use></svg></span><span class="nav-label">系統設定</span></a></li>
+                <li class="nav-item" id="nav-feedback"><a class="nav-row" href="/feedback-hub" data-view="feedback" data-title="意見反饋"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-feedback"></use></svg></span><span class="nav-label">問題反饋</span></a></li>
             </ul>
         </div>
         <div class="sidebar-footer">
@@ -130,7 +139,7 @@
     </aside>
 
     <!-- 主要內容區 (動態注入容器) -->
-    <main class="main-content">
+    <main id="main-content" class="main-content" tabindex="-1">
         <header class="top-header">
             <button id="menu-btn" class="menu-btn" onclick="toggleSidebar(event)" aria-label="開啟選單"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button>
             <div class="title-block">
@@ -138,22 +147,34 @@
                 <h1 id="page-title-text">總覽</h1>
             </div>
             <div class="header-actions">
-                <button id="theme-toggle" class="round-btn" type="button" onclick="toggleTheme()" aria-label="切換亮／暗主題"></button>
+                <button id="theme-toggle" class="round-btn" type="button" onclick="toggleTheme()" aria-label="切換晝／夜"><svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.700l1.4-1.4"></path></svg><svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg></button>
                 <div id="avatar-btn" class="round-btn avatar-btn" onclick="toggleAxisPopover(event)" role="button" tabindex="0" aria-label="帳號選單" aria-haspopup="true">
-                    <img id="top-avatar" src="" alt="">
+                    <span id="avatar-letter" aria-hidden="true"></span><img id="top-avatar" alt="" hidden>
                 </div>
             </div>
         </header>
- 
+
+        <!-- 各頁面還在下載時的骨架；app.js 載完元件後移除 -->
+        <div id="boot-skel" class="widgets" role="status"><span class="sr-only">載入中</span>
+            <div class="skel-card w2" aria-hidden="true"><i class="skel w30"></i><i class="skel big"></i><i class="skel w50"></i></div>
+            <div class="skel-card" aria-hidden="true"><i class="skel w50"></i><i class="skel big"></i><i class="skel w80"></i></div>
+            <div class="skel-card" aria-hidden="true"><i class="skel w50"></i><i class="skel big"></i><i class="skel w80"></i></div>
+            <div class="skel-card w2" aria-hidden="true"><i class="skel w30"></i><i class="skel w80"></i><i class="skel w50"></i></div>
+            <div class="skel-card" aria-hidden="true"><i class="skel w50"></i><i class="skel w80"></i><i class="skel w80"></i></div>
+            <div class="skel-card" aria-hidden="true"><i class="skel dot"></i><i class="skel w50"></i><i class="skel w80"></i></div>
+        </div>
+
         <!-- Components (Views) will be injected here by app.js -->
     </main>
+    <!-- 外殼先填好日期、時鐘、標題、頭像與選單，重新整理時不會先出現空白或破圖 -->
+    <script src="/static/js/shell.js?v=AXIS_VER"></script>
 
     <!-- 手機底部玻璃分頁列（≤768px 才顯示；glass.js 依 view-switched 高亮目前頁面） -->
     <nav id="tabbar" class="tabbar" aria-label="主要分頁">
-        <button type="button" class="tab" data-view="dashboard" onclick="switchView('dashboard')"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-dashboard"></use></svg><span>總覽</span></button>
-        <button type="button" class="tab" data-view="smart" onclick="switchView('smart')"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-smart"></use></svg><span>智慧宅控</span></button>
-        <button type="button" class="tab" data-view="virtual" onclick="switchView('virtual')"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-virtual"></use></svg><span>虛擬化</span></button>
-        <button type="button" class="tab" data-view="cloud" onclick="switchView('cloud')"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-cloud"></use></svg><span>私有雲</span></button>
+        <a class="tab" href="/main" data-view="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-dashboard"></use></svg><span>總覽</span></a>
+        <a class="tab" href="/iot" data-view="smart"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-smart"></use></svg><span>智慧宅控</span></a>
+        <a class="tab" href="/virtual" data-view="virtual"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-virtual"></use></svg><span>虛擬化</span></a>
+        <a class="tab" href="/axcloud" data-view="cloud"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-cloud"></use></svg><span>私有雲</span></a>
         <button type="button" class="tab" data-view="more" onclick="toggleSidebar(event)" aria-label="更多功能"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.2"></circle><circle cx="12" cy="12" r="1.2"></circle><circle cx="18.5" cy="12" r="1.2"></circle></svg><span>更多</span></button>
     </nav>
 
