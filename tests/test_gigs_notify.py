@@ -184,14 +184,26 @@ def test_guest_must_give_valid_email(env):
         r = env.client.post("/api/gigs", json=body)
         assert r.status_code == 400, bad
     gid = _post(env, headers={}, contact_email=GUEST_EMAIL, contact="Line: abc")
-    g = env.client.get("/api/gigs").json()[0]
-    assert g["id"] == gid and g["creator"] == "Guest" and g["contact"] == "Line: abc"
-    assert "contact_email" not in g and GUEST_EMAIL not in str(g)  # 信箱不出現在公開列表
+    for headers in ({}, WORKER, ADMIN):
+        g = env.client.get("/api/gigs", headers=headers).json()[0]
+        assert g["id"] == gid and g["creator"] == "Guest"
+        assert "contact_email" not in g and GUEST_EMAIL not in str(g)  # 信箱不出現在列表
+
+
+def test_guest_contact_line_only_visible_after_login(env):
+    _post(env, headers={}, contact_email=GUEST_EMAIL, contact="Line: abc")
+    for headers in ({}, {"Authorization": "Bearer expired"}):
+        r = env.client.get("/api/gigs", headers=headers)
+        assert r.status_code == 200 and "Line: abc" not in r.text
+        g = r.json()[0]
+        assert g["contact"] is None and g["title"] == "做網站"  # 案件本身仍公開
+    for headers in (WORKER, ADMIN):
+        assert env.client.get("/api/gigs", headers=headers).json()[0]["contact"] == "Line: abc"
 
 
 def test_guest_contact_line_is_optional(env):
     _post(env, headers={}, contact_email=GUEST_EMAIL)
-    assert env.client.get("/api/gigs").json()[0]["contact"] is None
+    assert env.client.get("/api/gigs", headers=WORKER).json()[0]["contact"] is None
 
 
 def test_guest_notification_is_held_not_sent(env, monkeypatch):
