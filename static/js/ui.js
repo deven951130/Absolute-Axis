@@ -10,6 +10,7 @@ function updateThemeIcon() {
 function toggleTheme() {
     document.body.classList.toggle('light-mode');
     const isLight = document.body.classList.contains('light-mode');
+    document.documentElement.dataset.theme = isLight ? 'day' : 'night';  // axis-theme.css
     localStorage.setItem('axis-bg-mode', isLight ? 'light' : 'dark');
     updateThemeIcon();
 }

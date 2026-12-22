@@ -30,7 +30,7 @@ function _setSyncAppearance() {
     document.querySelectorAll('#panel-theme .ios-swatch').forEach((b) =>
         b.setAttribute('aria-pressed', String(b.dataset.theme === accent)));
     const v = document.getElementById('set-theme-value');
-    if (v) v.textContent = light ? '淺色' : '深色';
+    if (v) v.textContent = light ? '晝版' : '夜版';
 }
 
 window.setAppearance = function (mode) {

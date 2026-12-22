@@ -56,8 +56,8 @@ async function loadProxmoxStatus() {
             const gb = (b) => (b / 1024 ** 3).toFixed(1);
             const statCard = (ring, title, sub) => _pveEl('section', { class: 'widget vm-stat' },
                 ring, _pveEl('div', {}, _pveEl('small', { text: title }), _pveEl('strong', { text: sub })));
-            cards.push(statCard(_pveRing(node.cpu, '#34D17A', `${Math.round(node.cpu)}%`), 'CPU', node.name));
-            cards.push(statCard(_pveRing(mem.percent || 0, '#4C8DFF', `${Math.round(mem.percent || 0)}%`), '記憶體',
+            cards.push(statCard(_pveRing(node.cpu, 'var(--accent-color)', `${Math.round(node.cpu)}%`), 'CPU', node.name));
+            cards.push(statCard(_pveRing(mem.percent || 0, 'var(--sakura)', `${Math.round(mem.percent || 0)}%`), '記憶體',
                 mem.total ? `${gb(mem.used)} / ${gb(mem.total)} GB` : '—'));
             cards.push(_pveEl('section', { class: 'widget flat', style: 'justify-content: center; gap: 4px;' },
                 _pveEl('div', { class: 'w-muted', style: 'font-size: 13px;', text: `節點 ${node.name}` }),

@@ -30,7 +30,18 @@ function initCharts() {
     });
 
     cpuChart = new Chart(ctxCpu.getContext('2d'), config('CPU %', cssVar('--accent-color')));
-    ramChart = new Chart(ctxRam.getContext('2d'), config('RAM %', cssVar('--success-color')));
+    ramChart = new Chart(ctxRam.getContext('2d'), config('RAM %', cssVar('--sakura')));
+
+    // 切換晝／夜或強調色時，圖表跟著換色
+    new MutationObserver(() => {
+        [[cpuChart, '--accent-color'], [ramChart, '--sakura']].forEach(([chart, name]) => {
+            const color = cssVar(name), y = chart.options.scales.y;
+            Object.assign(chart.data.datasets[0], { borderColor: color, backgroundColor: color + '22' });
+            y.grid.color = cssVar('--border-color');
+            y.ticks.color = cssVar('--text-muted');
+            chart.update('none');
+        });
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 }
 
 // ==================== 拆分後的三段獨立輪詢 ====================
