@@ -26,7 +26,8 @@ import threading
 import speedtest
 
 SPEEDTEST_STATE = {
-    "last_check": 0,
+    "last_check": 0,  # 上次「成功」的時間（0＝還沒有結果）
+    "last_try": 0,    # 上次「嘗試」的時間，失敗也算；重測間隔看這個，否則失敗時每次請求都會重測
     "up_mbps": 0.0,
     "down_mbps": 0.0,
     "running": False
@@ -36,6 +37,7 @@ def perform_speedtest():
     global SPEEDTEST_STATE
     try:
         SPEEDTEST_STATE["running"] = True
+        SPEEDTEST_STATE["last_try"] = time.time()
         st = speedtest.Speedtest()
         st.get_best_server()
         down = st.download() / 1000000.0
@@ -47,6 +49,36 @@ def perform_speedtest():
         print(f"Speedtest Error: {e}")
     finally:
         SPEEDTEST_STATE["running"] = False
+
+# --- CPU 使用率（全站共用一份取樣） ---
+# 不用 psutil.cpu_percent(interval=None)：它按「執行緒」記上次取樣，而請求會分到不同執行緒，
+# 新執行緒第一次必為 0；短時間連續呼叫也只會得到 0 或 100。
+CPU_MIN_WINDOW = 1.0  # 秒；距上次取樣太近時沿用上次結果
+_cpu_lock = threading.Lock()
+_cpu_state = {"at": time.monotonic(), "times": psutil.cpu_times(), "percent": None}
+
+
+def read_cpu_percent() -> float:
+    """距上次取樣這段時間的平均 CPU 使用率（0–100）"""
+    with _cpu_lock:
+        wait = CPU_MIN_WINDOW - (time.monotonic() - _cpu_state["at"])
+        if wait > 0:
+            if _cpu_state["percent"] is not None:
+                return _cpu_state["percent"]
+            time.sleep(wait)  # 只有剛啟動、還沒有任何結果時才會等
+        prev, cur = _cpu_state["times"], psutil.cpu_times()
+
+        def delta(field):
+            return max(0.0, getattr(cur, field, 0.0) - getattr(prev, field, 0.0))
+
+        # Linux 的 guest／guest_nice 已含在 user／nice 內，不重複計
+        total = sum(delta(f) for f in cur._fields if f not in ("guest", "guest_nice"))
+        if total > 0:
+            idle = delta("idle") + delta("iowait")
+            _cpu_state["percent"] = round((total - idle) / total * 100, 1)
+        _cpu_state["times"], _cpu_state["at"] = cur, time.monotonic()
+        return _cpu_state["percent"] if _cpu_state["percent"] is not None else 0.0
+
 
 # --- GitHub 智能監聽器 (120 秒快取) ---
 GITHUB_STATE = {
@@ -113,10 +145,11 @@ def get_metrics(user: dict = Depends(get_current_user_obj)):
     nas_total_bytes = shutil.disk_usage(NAS_ROOT).total
 
     now = time.time()
-    if not SPEEDTEST_STATE["running"] and (now - SPEEDTEST_STATE["last_check"] > 300):
+    if not SPEEDTEST_STATE["running"] and (now - SPEEDTEST_STATE["last_try"] > 300):
         SPEEDTEST_STATE["running"] = True
         threading.Thread(target=perform_speedtest, daemon=True).start()
 
+    cpu_percent = read_cpu_percent()
     temps = psutil.sensors_temperatures()
     cpu_temp = 0
     if temps and 'coretemp' in temps:
@@ -124,10 +157,10 @@ def get_metrics(user: dict = Depends(get_current_user_obj)):
     elif temps and 'cpu_thermal' in temps:
         cpu_temp = temps['cpu_thermal'][0].current
     else:
-        cpu_temp = 30 + (psutil.cpu_percent() * 0.4)
+        cpu_temp = 30 + (cpu_percent * 0.4)
 
     return {
-        "cpu_percent": psutil.cpu_percent(interval=None),
+        "cpu_percent": cpu_percent,
         "ram_percent": psutil.virtual_memory().percent,
         "sys_disk": {
             "total": sys_usage.total, "used": sys_usage.used,
@@ -165,7 +198,7 @@ def get_sensors(user: dict = Depends(get_current_user_obj)):
     elif temps and 'cpu_thermal' in temps:
         cpu_temp = temps['cpu_thermal'][0].current
     else:
-        cpu_temp = 30 + (psutil.cpu_percent() * 0.4)
+        cpu_temp = 30 + (read_cpu_percent() * 0.4)
 
     room_temp = round(cpu_temp, 1)
     room_humid = 45
