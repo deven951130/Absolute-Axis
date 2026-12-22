@@ -1,16 +1,17 @@
 import os
 import shutil
-import socket
 import aiofiles
-from datetime import datetime
+import jwt
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.models import ItemRequest, ShareRequest, ToggleRequest
 from app.utils import get_current_user_obj, safe_path, get_dir_size, log_event
-from app.config import NAS_ROOT, QUOTA_PER_USER
+from app.config import ALGORITHM, JWT_SECRET, NAS_ROOT
 from app.database import get_db, User, FileStar, FileShare
 
 router = APIRouter(prefix="/api/nas", tags=["nas"])
@@ -99,7 +100,7 @@ def list_nas_files(path: str = "", mode: str = "drive", user: dict = Depends(get
                         s = os.stat(p)
                         all_files.append({
                             "name": f, "is_dir": False, "size": s.st_size, 
-                            "mtime": s.st_mtime, "path": os.path.relpath(p, user_root)
+                            "mtime": s.st_mtime, "path": os.path.relpath(p, user_root).replace(os.sep, "/")
                         })
                     except: continue
             all_files.sort(key=lambda x: x["mtime"], reverse=True)
@@ -225,16 +226,79 @@ async def upload_nas(path: str = Form(""), file: UploadFile = File(...), user: d
     return {"status": "ok"}
 
 
+def _readable_path(path: str, owner: Optional[str], username: str, db: Session) -> str:
+    """自己的檔案，或別人共用給我的檔案；回傳實際路徑。"""
+    target_owner = owner or username
+    if target_owner != username:
+        shared = db.query(FileShare).filter(FileShare.owner == target_owner, FileShare.path == path, FileShare.target == username).first()
+        if not shared:
+            raise HTTPException(status_code=403, detail="Access Denied")
+    p = safe_path(path, target_owner)
+    if not os.path.isfile(p):
+        raise HTTPException(status_code=404, detail="找不到檔案，可能已被移動或刪除")
+    return p
+
+
 @router.get("/download")
 def download_nas(path: str, owner: Optional[str] = None, user: dict = Depends(get_current_user_obj), db: Session = Depends(get_db)):
     u = user["username"]
-    target_owner = owner if owner else u
-    if target_owner != u:
-        shared = db.query(FileShare).filter(FileShare.owner == target_owner, FileShare.path == path, FileShare.target == u).first()
-        if not shared: raise HTTPException(status_code=403, detail="Access Denied")
-    p = safe_path(path, target_owner)
+    p = _readable_path(path, owner, u, db)
     log_event(u, f"Cloud storage: Downloaded {os.path.basename(path)}")
     return FileResponse(p, filename=os.path.basename(path))
+
+
+# ----------------- 預覽與下載用的短效網址 -----------------
+# <img>／<video>／<iframe> 不能帶 Authorization 標頭。改用只能讀「這一個檔案」的短效票證，
+# 瀏覽器就能邊下載邊播（Range），不必先把整個檔案讀進記憶體。
+# 票證沒有 sub：不能拿來當登入 token（get_current_user_obj 會拒絕）。
+TICKET_MINUTES = 240
+# 只有這些類型會在瀏覽器裡直接顯示；其他（含 html、svg，可夾帶程式碼）一律當附件下載
+INLINE_TYPES = {
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
+    ".avif": "image/avif", ".bmp": "image/bmp",
+    ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/mp4", ".webm": "video/webm", ".ogv": "video/ogg", ".mkv": "video/x-matroska",
+    ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".wav": "audio/wav", ".flac": "audio/flac", ".ogg": "audio/ogg", ".opus": "audio/ogg",
+    ".pdf": "application/pdf",
+}
+
+
+class TicketRequest(BaseModel):
+    path: str
+    owner: Optional[str] = None
+
+
+@router.post("/ticket")
+def create_ticket(req: TicketRequest, user: dict = Depends(get_current_user_obj), db: Session = Depends(get_db)):
+    p = _readable_path(req.path, req.owner, user["username"], db)
+    claims = {"pur": "file", "u": user["username"], "o": req.owner or None, "p": req.path,
+              "exp": datetime.now(timezone.utc) + timedelta(minutes=TICKET_MINUTES)}
+    return {
+        "url": f"/api/nas/stream?t={jwt.encode(claims, JWT_SECRET, algorithm=ALGORITHM)}",
+        "mime": INLINE_TYPES.get(os.path.splitext(p)[1].lower()),
+        "size": os.path.getsize(p),
+    }
+
+
+@router.get("/stream")
+def stream_file(t: str, dl: int = 0, db: Session = Depends(get_db)):
+    try:
+        claims = jwt.decode(t, JWT_SECRET, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="連結已過期，請重新開啟檔案")
+    if claims.get("pur") != "file" or not claims.get("u"):
+        raise HTTPException(status_code=401, detail="連結不正確")
+    # 每次都重查：帳號被刪或共用被取消後，還沒過期的票證也不能用
+    if not db.query(User).filter(User.username == claims["u"]).first():
+        raise HTTPException(status_code=401, detail="連結不正確")
+    p = _readable_path(claims["p"], claims.get("o"), claims["u"], db)
+    name = os.path.basename(p)
+    mime = INLINE_TYPES.get(os.path.splitext(p)[1].lower())
+    headers = {"Cache-Control": "private, max-age=3600"}
+    if dl or not mime:
+        if dl:
+            log_event(claims["u"], f"Cloud storage: Downloaded {name}")
+        return FileResponse(p, filename=name, media_type="application/octet-stream", headers=headers)
+    return FileResponse(p, filename=name, media_type=mime, content_disposition_type="inline", headers=headers)
 
 
 @router.post("/delete")
