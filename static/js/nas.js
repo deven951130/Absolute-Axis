@@ -9,7 +9,7 @@ const NASManager = {
         viewMode: localStorage.getItem('nas_view_mode') || 'grid',
         currentMode: 'drive',
         isLoaded: false,
-        isLoading: false,
+        loadSeq: 0,
         shouldRestart: false
     },
 
@@ -47,11 +47,10 @@ const NASManager = {
     },
 
     async loadFiles(path) {
-        if (this.state.isLoading) return;
-        this.state.isLoading = true;
-
         const exp = document.getElementById('nas-explorer');
         if (!exp) return;
+        // 連點不同資料夾時以最後一次為準；慢回來的舊結果丟掉
+        const seq = this.state.loadSeq = (this.state.loadSeq || 0) + 1;
 
         this.state.currentPath = path;
         localStorage.setItem('nas_current_path', path);
@@ -73,15 +72,15 @@ const NASManager = {
                 throw new Error(errData.detail || "無法存取雲端空間");
             }
             const data = await res.json();
+            if (seq !== this.state.loadSeq) return;
             this.renderExplorer(data);
             this.updateQuota(data);
             this.updateBreadcrumb(path);
             this.state.isLoaded = true;
         } catch (err) {
             console.error("NAS Load Error:", err);
+            if (seq !== this.state.loadSeq) return;
             exp.replaceChildren(axisState('error', '讀不到檔案', err.message, { retry: () => this.loadFiles(path) }));
-        } finally {
-            this.state.isLoading = false;
         }
     },
 
@@ -133,7 +132,8 @@ const NASManager = {
         exp.replaceChildren();
         data.files.forEach(f => {
             const icon = f.is_dir ? '📁' : this.getFileIcon(f.ext);
-            const fullPath = (this.state.currentMode === 'shared' ? f.path : ((this.state.currentPath ? this.state.currentPath + '/' : '') + f.name));
+            // 共用、星號、最近使用的檔案可能在任何資料夾裡，路徑以伺服器給的為準
+            const fullPath = (f.path ? f.path : ((this.state.currentPath ? this.state.currentPath + '/' : '') + f.name));
             const owner = f.owner || '';
             const item = this.createFileItem(f, icon, fullPath, owner);
             exp.appendChild(item);
@@ -231,70 +231,12 @@ const NASManager = {
         }
     },
 
-    async previewFile(path, ext, owner = '') {
-        const url = `/api/nas/download?path=${encodeURIComponent(path)}${owner ? '&owner=' + encodeURIComponent(owner) : ''}`;
-        const c = document.getElementById('preview-content');
-        const n = document.getElementById('preview-filename');
-        const modal = document.getElementById('modal-preview');
-        
-        if (!c || !n || !modal) return console.error("Preview modal components not found");
-        
-        n.innerText = path.split('/').pop();
-        c.innerHTML = '<div style="color:#fff; font-size:1.2rem; padding:3rem; text-align:center;">⌛ 正在加載預覽...</div>';
-        modal.style.display = 'flex';
-
-        try {
-            const res = await authFetch(url);
-            if (!res.ok) throw new Error("檔案讀取失敗");
-            
-            const blob = await res.blob();
-            const blobUrl = URL.createObjectURL(blob);
-            const e = (ext || "").toLowerCase();
-
-            if (['.jpg', '.png', '.gif', '.webp', '.jpeg'].includes(e)) {
-                c.innerHTML = `<img src="${blobUrl}" style="max-width:100%; max-height:100%; border-radius:12px; box-shadow:0 10px 40px rgba(0,0,0,0.5);">`;
-            } else if (e === '.pdf') {
-                c.innerHTML = `<iframe src="${blobUrl}" style="width:100%; height:100%; border:none; border-radius:12px;"></iframe>`;
-            } else if (['.mp4', '.webm', '.ogg'].includes(e)) {
-                c.innerHTML = `<video controls autoplay src="${blobUrl}" style="max-width:100%; max-height:100%; border-radius:12px;"></video>`;
-            } else if (['.txt', '.md', '.py', '.json', '.js', '.html', '.css', '.c', '.cpp', '.h', '.java', '.go'].includes(e)) {
-                const text = await blob.text();
-                c.innerHTML = `<pre style="color:#fff; background:rgba(0,0,0,0.7); padding:30px; border-radius:12px; border:1px solid var(--border-color); width:100%; height:100%; overflow:auto; text-align:left; font-size:0.9rem; line-height:1.6; white-space:pre-wrap;">${this.escapeHTML(text)}</pre>`;
-            } else {
-                // 路徑與副檔名來自檔名：用 DOM＋textContent＋事件綁定，不組 onclick 字串（檔名含引號時可注入）
-                const box = document.createElement('div');
-                box.style.textAlign = 'center';
-                const icon = document.createElement('div');
-                icon.style.cssText = 'font-size:4rem; margin-bottom:20px;';
-                icon.textContent = '📄';
-                const msg = document.createElement('div');
-                msg.style.cssText = 'color:var(--text-muted); margin-bottom:20px;';
-                msg.textContent = `此檔案類型不支援線上預覽 (${e || '未知'})`;
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'btn btn-primary';
-                btn.textContent = '⬇️ 直接下載';
-                btn.addEventListener('click', () => NASManager.download(path, owner));
-                box.append(icon, msg, btn);
-                c.replaceChildren(box);
-            }
-        } catch (err) {
-            const fail = document.createElement('div');
-            fail.style.cssText = 'color:var(--danger-color); padding:3rem; text-align:center;';
-            fail.textContent = `載入失敗：${err.message}`;
-            c.replaceChildren(fail);
-        }
-    },
-
-    escapeHTML(text) {
-        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    previewFile(path, ext, owner = '') {
+        CloudPreview.open({ path, ext, owner });
     },
 
     closePreview() {
-        const modal = document.getElementById('modal-preview');
-        const c = document.getElementById('preview-content');
-        if (modal) modal.style.display = 'none';
-        if (c) c.innerHTML = '';
+        CloudPreview.close();
     },
 
     showContextMenu(e, path, isDir, ext, owner = '') {
@@ -365,22 +307,15 @@ const NASManager = {
         } catch (err) { console.error(err); }
     },
 
+    // 交給瀏覽器直接下載（有進度、不佔記憶體），大檔案也不會卡住頁面
     async download(path, owner = '') {
         try {
-            const url = `/api/nas/download?path=${encodeURIComponent(path)}${owner ? '&owner=' + encodeURIComponent(owner) : ''}`;
-            const res = await authFetch(url); 
-            if (res.ok) {
-                const blob = await res.blob(); 
-                const u = URL.createObjectURL(blob); 
-                const a = document.createElement('a'); 
-                a.href = u; 
-                a.download = path.split('/').pop(); 
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(u), 100);
-            } else {
-                toastText("下載失敗", 'error');
-            }
-        } catch (err) { console.error(err); }
+            const { url } = await CloudPreview.ticket(path, owner);
+            const a = h('a', { href: `${url}&dl=1`, download: path.split('/').pop() });
+            document.body.append(a);
+            a.click();
+            a.remove();
+        } catch (err) { toastText(`下載失敗：${err.message}`, 'error'); }
     },
 
     promptMkdir() {
