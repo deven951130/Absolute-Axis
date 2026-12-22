@@ -123,14 +123,14 @@ const Stage = (() => {
                 e.preventDefault();
                 (e.shiftKey ? items[items.length - 1] : items[0]).focus();
             }
-        } else if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('.nav-row, div[role="button"]:not(.fx-card):not(.fx-row)')) {
+        } else if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof Element && e.target.matches('div[role="button"]:not(.fx-card):not(.fx-row)')) {
             // 不是原生按鈕的可點元素，補上鍵盤操作
             e.preventDefault();
             e.target.click();
         }
     });
 
-    // ---------- 背景圖：先顯示漸層，圖解碼完再淡入；切換晝夜時重來一次 ----------
+    // ---------- 背景圖：先顯示模糊版，圖解碼完再淡入；切換晝夜時重來一次 ----------
     let photoUrl = '';
     function paintPhoto() {
         const el = document.querySelector('.scene-photo');
@@ -141,8 +141,9 @@ const Stage = (() => {
         el.classList.remove('in');
         const img = new Image();
         img.src = url;
-        img.decode().then(() => { if (url === photoUrl) el.classList.add('in'); }, () => { /* 載不到就留著漸層 */ });
+        img.decode().then(() => { if (url === photoUrl) el.classList.add('in'); }, () => { /* 載不到就留著模糊版與漸層 */ });
     }
+    paintPhoto();  // index.html 已經先下載同一張，不用等元件載完
 
     // ---------- 動態效果開關 ----------
     function applyMotionPref() {
@@ -156,7 +157,6 @@ const Stage = (() => {
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        document.querySelectorAll('.nav-item .nav-row').forEach((row) => { row.tabIndex = 0; row.setAttribute('role', 'link'); });
         const nav = document.querySelector('.sidebar-nav-container');
         if (nav) {
             glow = document.createElement('div');

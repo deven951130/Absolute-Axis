@@ -6,18 +6,78 @@ function cssVar(name) {
     return getComputedStyle(document.body).getPropertyValue(name).trim() || '#888888';
 }
 
+// ---------- CPU、記憶體的讀數：數字、圓環、曲線都只讀這一份 ----------
+const METRIC_POINTS = 30;       // 每 5 秒一點＝2.5 分鐘
+const CPU_HOLD_MS = 30000;      // 沒有可用讀數時，最多沿用上一筆多久
+const metricLog = { time: Array(METRIC_POINTS).fill(''), cpu: Array(METRIC_POINTS).fill(null), ram: Array(METRIC_POINTS).fill(null) };
+let _cpuShown = null, _cpuAt = 0, _cpuFull = 0;
+
+/**
+ * 伺服器兩次取樣隔太近時，cpu_percent 會是剛好 0 或 100，那不是真的負載。
+ * 0 不採用；100 要連續三筆才算。採用的讀數和上一筆平均，避免單一尖峰亂跳。沒有可用讀數時回 null。
+ */
+function readCpu(raw) {
+    _cpuFull = raw >= 100 ? _cpuFull + 1 : 0;
+    if (raw > 0 && (raw < 100 || _cpuFull >= 3)) {
+        _cpuShown = _cpuShown === null ? raw : (_cpuShown + raw) / 2;
+        _cpuAt = Date.now();
+    } else if (Date.now() - _cpuAt > CPU_HOLD_MS) {
+        _cpuShown = null;
+    }
+    return _cpuShown;
+}
+
+function drawCharts() {
+    if (cpuChart) cpuChart.update('none');
+    if (ramChart) ramChart.update('none');
+}
+
+function renderLoad(cpu, ram) {
+    const push = (list, v) => { list.push(v); list.shift(); };
+    push(metricLog.time, new Date().toLocaleTimeString('en-GB'));
+    push(metricLog.cpu, cpu);
+    push(metricLog.ram, ram);
+    [['cpu', cpu], ['ram', ram]].forEach(([key, v]) => {
+        const text = v === null ? '--%' : v.toFixed(1) + '%';
+        [`${key}-val`, `mt-${key}-now`].forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = text; });
+        const ring = document.getElementById(`${key}-gauge`);
+        if (ring) ring.style.strokeDashoffset = 125.66 * (1 - (v || 0) / 100);
+    });
+    const note = document.getElementById('mt-cpu-note');
+    if (note) note.textContent = cpu === null ? '伺服器這次沒有回傳可用的讀數' : '目前使用率';
+    drawCharts();
+}
+
+// ---------- 網速：記住上一次的結果，重新整理時直接顯示，不回到「測速中」 ----------
+const _bwSince = Date.now();
+function renderBandwidth(bw) {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem('axis-bw')); } catch (_) { /* 壞掉就當作沒有 */ }
+    if (parseFloat(bw.down) > 0 && (!last || last.up !== bw.up || last.down !== bw.down)) {
+        last = { up: bw.up, down: bw.down, at: Date.now() };
+        localStorage.setItem('axis-bw', JSON.stringify(last));
+    }
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    set('bw-up', last ? last.up : '--');
+    set('bw-dn', last ? last.down : '--');
+    const at = last && new Date(last.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+    set('bw-note', last ? `上次測速 ${at}` : Date.now() - _bwSince < 60000 ? '第一次測速中…' : '目前測不到網速，伺服器會自動重試');
+}
+
 function initCharts() {
     if (cpuChart) return;
     const ctxCpu = document.getElementById('chart-cpu');
     const ctxRam = document.getElementById('chart-ram');
     if (!ctxCpu || !ctxRam) return;
 
-    const config = (label, color) => ({
+    const config = (label, color, points) => ({
         type: 'line',
-        data: { labels: Array(30).fill(''), datasets: [{ label: label, data: Array(30).fill(0), borderColor: color, tension: 0.35, fill: true, backgroundColor: color + '22', pointRadius: 0, pointHoverRadius: 4, borderWidth: 2 }] },
+        data: { labels: metricLog.time, datasets: [{ label: label, data: points, borderColor: color, tension: 0.35, cubicInterpolationMode: 'monotone', fill: true, backgroundColor: color + '22',
+            pointRadius: (c) => (c.dataIndex === METRIC_POINTS - 1 ? 4 : 0), pointBackgroundColor: color, pointHoverRadius: 4, borderWidth: 2 }] },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
             animation: { duration: 0 },
             scales: {
                 y: { min: 0, max: 100, grid: { color: cssVar('--border-color') },
@@ -29,14 +89,14 @@ function initCharts() {
         }
     });
 
-    cpuChart = new Chart(ctxCpu.getContext('2d'), config('CPU %', cssVar('--accent-color')));
-    ramChart = new Chart(ctxRam.getContext('2d'), config('RAM %', cssVar('--sakura')));
+    cpuChart = new Chart(ctxCpu.getContext('2d'), config('CPU', cssVar('--accent-color'), metricLog.cpu));
+    ramChart = new Chart(ctxRam.getContext('2d'), config('記憶體', cssVar('--sakura'), metricLog.ram));
 
     // 切換晝／夜或強調色時，圖表跟著換色
     new MutationObserver(() => {
         [[cpuChart, '--accent-color'], [ramChart, '--sakura']].forEach(([chart, name]) => {
             const color = cssVar(name), y = chart.options.scales.y;
-            Object.assign(chart.data.datasets[0], { borderColor: color, backgroundColor: color + '22' });
+            Object.assign(chart.data.datasets[0], { borderColor: color, backgroundColor: color + '22', pointBackgroundColor: color });
             y.grid.color = cssVar('--border-color');
             y.ticks.color = cssVar('--text-muted');
             chart.update('none');
@@ -57,15 +117,8 @@ async function pollMetrics() {
         if (s.ok) {
             const d = await s.json();
 
-            const cpuVal = document.getElementById('cpu-val');
-            const cpuGauge = document.getElementById('cpu-gauge');
-            if (cpuVal) cpuVal.innerText = d.cpu_percent.toFixed(1) + '%';
-            if (cpuGauge) cpuGauge.style.strokeDashoffset = 125.66 - (d.cpu_percent / 100 * 125.66);
-
-            const ramVal = document.getElementById('ram-val');
-            const ramGauge = document.getElementById('ram-gauge');
-            if (ramVal) ramVal.innerText = d.ram_percent.toFixed(1) + '%';
-            if (ramGauge) ramGauge.style.strokeDashoffset = 125.66 - (d.ram_percent / 100 * 125.66);
+            renderLoad(readCpu(d.cpu_percent), d.ram_percent);
+            renderBandwidth(d.bandwidth);
 
             const sLab = document.getElementById('sys-label');
             const sBar = document.getElementById('sys-bar');
@@ -86,27 +139,6 @@ async function pollMetrics() {
             const hddBar = document.getElementById('nas-hdd-bar');
             if (hddVal) hddVal.innerText = d.nas_disk.percent.toFixed(1) + '%';
             if (hddBar) hddBar.style.width = d.nas_disk.percent + '%';
-
-            const bwUp = document.getElementById('bw-up');
-            const bwDn = document.getElementById('bw-dn');
-            if (bwUp) bwUp.innerText = d.bandwidth.up;
-            if (bwDn) bwDn.innerText = d.bandwidth.down;
-
-            // 實時數據頁的目前數值（metrics.html）
-            const mtCpu = document.getElementById('mt-cpu-now');
-            const mtRam = document.getElementById('mt-ram-now');
-            if (mtCpu) mtCpu.textContent = Math.round(d.cpu_percent) + '%';
-            if (mtRam) mtRam.textContent = Math.round(d.ram_percent) + '%';
-            if (cpuChart) {
-                cpuChart.data.datasets[0].data.push(d.cpu_percent);
-                if (cpuChart.data.datasets[0].data.length > 30) cpuChart.data.datasets[0].data.shift();
-                cpuChart.update();
-            }
-            if (ramChart) {
-                ramChart.data.datasets[0].data.push(d.ram_percent);
-                if (ramChart.data.datasets[0].data.length > 30) ramChart.data.datasets[0].data.shift();
-                ramChart.update();
-            }
         }
     } catch (e) {
         console.error("Metrics polling error:", e);

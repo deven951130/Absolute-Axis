@@ -65,6 +65,8 @@ const AuthUI = (() => {
         if (tabs) tabs.dataset.mode = mode;
         const label = $('auth-action-label');
         if (label) label.textContent = login ? '登入' : '提交註冊申請';
+        const forgot = $('auth-forgot');
+        if (forgot) forgot.hidden = !login;
         // 讓密碼管理器分得出「填入既有密碼」和「建議新密碼」
         $('login-pass')?.setAttribute('autocomplete', login ? 'current-password' : 'new-password');
         markInvalid(false);
@@ -115,6 +117,11 @@ const AuthUI = (() => {
             setPasswordVisible($('login-pass').type === 'password');
         });
         ['login-user', 'login-pass'].forEach((id) => $(id)?.addEventListener('input', clearError));
+        // 後端沒有自助重設密碼，只有管理員能改：直接說明該怎麼做
+        $('auth-forgot')?.addEventListener('click', () => {
+            markInvalid(false);
+            showMessage('密碼要由管理員重設。請聯絡管理員，並告訴對方你的帳號名稱；管理員可以在「帳號管理」替你設定新密碼。');
+        });
     }
     init();
 

@@ -61,20 +61,23 @@ body { background-image: none !important; }
 
 /* ---------- 背景 ---------- */
 .scene { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; z-index: -1; overflow: hidden; pointer-events: none; background: var(--axis-bg-base); }
-.scene > * { position: absolute; inset: 0; }
+.scene::before { content: ""; background: var(--axis-bg-lqip) 62% 4% / cover no-repeat; }
+.scene::before, .scene > * { position: absolute; inset: 0; }
 /* 由上往下留：寬螢幕只切地面，不切頭頂 */
 .scene-photo { background: var(--axis-bg-image) 62% 4% / cover no-repeat; opacity: 0; transform-origin: 60% 0; }
-.scene-photo.in { opacity: 1; transition: opacity 0.9s ease; }
-@media (max-aspect-ratio: 1/1) { .scene-photo { background: var(--axis-bg-image-mobile) 50% 0 / cover no-repeat; transform-origin: 50% 0; } }
+.scene-photo.in { opacity: 1; transition: opacity 0.35s ease; }
+@media (max-aspect-ratio: 1/1) { .scene::before { background: var(--axis-bg-lqip-mobile) 50% 0 / cover no-repeat; } .scene-photo { background: var(--axis-bg-image-mobile) 50% 0 / cover no-repeat; transform-origin: 50% 0; } }
 .scene-veil { background: var(--axis-veil); transition: opacity 0.6s ease; }
+/* 登入後每一頁都是文字：人物退成柔焦的底，線條不會和標題、卡片的字混在一起 */
+.has-session .scene::before, .has-session .scene-photo { inset: -16px; filter: blur(5px); }
 
 /* 登入畫面：圖是主角。壓色退掉、頁面內容收起來，慢慢推近並飄櫻花（只在這裡動：
    主畫面的面板都有毛玻璃，背景一直動會讓每一片重算模糊） */
 @supports selector(:has(*)) {
     #login-overlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
-    body:has(#login-overlay:not([style*="none"])) :is(.main-content, .sidebar, .tabbar) { visibility: hidden; }
-    body:has(#login-overlay:not([style*="none"])) .scene-veil { opacity: 0.12; }
-    body:has(#login-overlay:not([style*="none"])) .scene-photo { animation: scenePush 40s ease-in-out infinite alternate; }
+    html:not(.has-session) body:has(#login-overlay:not([style*="none"])) :is(.main-content, .sidebar, .tabbar) { visibility: hidden; }
+    html:not(.has-session) body:has(#login-overlay:not([style*="none"])) .scene-veil { opacity: 0.12; }
+    html:not(.has-session) body:has(#login-overlay:not([style*="none"])) .scene-photo { animation: scenePush 40s ease-in-out infinite alternate; }
 }
 @keyframes scenePush { to { transform: scale(1.06); } }
 .login-glow i { width: 14px; height: 10px; left: var(--x); top: -20px; border-radius: 90% 10% 80% 20%; filter: none; opacity: 0.85;
@@ -83,13 +86,24 @@ body { background-image: none !important; }
 .login-glow i:nth-child(2) { --x: 52%; --d: 17s; --w: -6s; left: var(--x); top: -20px; background: linear-gradient(135deg, #FFE3EE, #F39BBF); animation-duration: 17s; animation-direction: normal; }
 .login-glow i:nth-child(3) { --x: 84%; --d: 15s; --w: -10s; left: var(--x); top: -20px; opacity: 0.85; background: linear-gradient(135deg, #FFE3EE, #F39BBF); animation-duration: 15s; }
 @keyframes petalFall { to { transform: translate3d(-22vw, 108vh, 0) rotate(620deg); } }
-#login-overlay .login-card { -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%);
-    background: color-mix(in srgb, var(--card-solid) 78%, transparent); }
+/* 真玻璃：底色只留一半，靠模糊把背景的細節打散，字的對比由底色與模糊一起撐住 */
+#login-overlay .login-card { -webkit-backdrop-filter: blur(28px) saturate(150%); backdrop-filter: blur(28px) saturate(150%);
+    background: var(--axis-glass); }
 /* 卡片讓開人物：橫式靠左，直式靠下 */
 @media (min-aspect-ratio: 1/1) and (min-width: 900px) { #login-overlay .login-card { margin-left: clamp(16px, 7vw, 150px); margin-right: auto; } }
 @media (max-aspect-ratio: 1/1) { #login-overlay .login-card { margin-top: auto; margin-bottom: 12px; } }
 /* 矮螢幕手機：卡片收短，才不會蓋到臉 */
-@media (max-aspect-ratio: 1/1) and (max-height: 720px) { #login-overlay .login-card { padding: 20px 20px 18px; margin-bottom: 0; } #login-overlay .login-logo { display: none; } #login-overlay .login-title { margin: 0 0 14px; } }
+@media (max-aspect-ratio: 1/1) and (max-height: 720px) { #login-overlay .login-card { padding: 20px 20px 18px; margin-bottom: 0; } #login-overlay .login-logo { width: 48px; height: 48px; } #login-overlay .login-brand { margin-bottom: 14px; } #login-overlay .login-brand .login-title { font-size: 1.45rem; } #login-overlay .login-field { margin-bottom: 10px; } #login-overlay .login-forgot { margin-top: 2px; } }
+
+/* ---------- 外殼：第一眼與鍵盤 ---------- */
+.has-session #login-overlay { display: none; }  /* 已登入的人重新整理時，不閃登入卡 */
+#boot-skel ~ .view-section { display: none !important; }  /* 元件還沒載齊：只看骨架，不先露出別頁 */
+.skel-card.w2 { grid-column: span 2; }
+@media (max-width: 768px) { .skel-card.w2 { grid-column: auto; } }
+.skip-link { position: fixed; z-index: 200001; top: 12px; left: 12px; padding: 12px 20px; border-radius: 999px; background: var(--btn-fill); color: var(--on-accent); font-weight: 600; text-decoration: none; transform: translateY(-80px); }
+.skip-link:focus { transform: none; outline: 3px solid var(--text-main); outline-offset: 2px; }
+html:not(.has-session) .skip-link { display: none; }
+.main-content:focus { outline: none; }
 
 /* ---------- 頁首 ---------- */
 #page-title-text { font-family: var(--font-serif) !important; font-size: clamp(30px, 3.6vw, 48px) !important; font-weight: 600 !important;
@@ -158,7 +172,7 @@ body.light-mode .nav-item.active, body:not(.theme-default) .nav-item.active { --
 .nav-menu { position: relative; }
 .nav-item.active, body.light-mode .nav-item.active { background: transparent !important; box-shadow: none !important; font-weight: 600 !important; }
 .nav-row { border-radius: 13px; }
-.nav-row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+.nav-row:focus-visible { outline: 3px solid var(--accent-color); outline-offset: -3px; }
 .nav-ico { transition: transform 0.35s var(--ease-out); }
 .nav-item:hover .nav-ico { transform: scale(1.08) rotate(-4deg); }
 
@@ -276,12 +290,24 @@ body.light-mode .w-hero::before { top: -26px; filter: none; background: radial-g
 .svc-row:last-child { border-bottom: 0; }
 .log-badge { border-radius: 7px; }
 
+/* 智慧宅控讀取中：空的區塊先佔住之後的高度 */
+.is-loading #dh-subline { min-height: 26px; }
+.is-loading #dh-server-note { min-height: 23px; }
+.is-loading #dh-server-actions { min-height: 36px; }
+.is-loading #dh-server-stats { display: block; min-height: 87px; border-radius: 18px; background: var(--fill); }
+.is-loading #dh-devices .skel-card { min-height: 255px; }
+.dash-bone { justify-self: center; }
+.quick-grid .dash-bone { width: 52px; height: 52px; margin-bottom: 33px; border-radius: 50%; }
+.dev-rings .dash-bone { width: 74px; height: 74px; border-radius: 50%; }
+
 /* ---------- 虛擬化 ---------- */
 .w-cap { min-height: 32px; }
 .dev-rings { align-items: start; align-content: center; }
 .vm-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
 .vm-stats > .state { grid-column: 1 / -1; }
 .vm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+.vm-stats .skel-card { min-height: 136px; }
+.vm-cards .skel-card { min-height: 210px; }
 .vm-stat { min-height: 136px; flex-direction: row; align-items: center; gap: 18px; }
 .vm-stat small { display: block; font-size: 13px; color: var(--text-muted); }
 .vm-stat strong { display: block; margin-top: 2px; font-size: 16px; font-weight: 600; }
@@ -373,6 +399,11 @@ button.context-menu-item { width: 100%; border: 0; border-radius: 12px; backgrou
     .disk-list { padding: 18px 0 4px; }
     .dev-rings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .dev-ring .dr-circle { width: 74px; height: 74px; }
+    .dev-rings .dash-bone { margin-bottom: 74px; }
+    .is-loading #dh-server-actions { min-height: 40px; }
+    .is-loading #dh-server-stats { min-height: 101px; }
+    .quick-grid .dash-bone { margin-bottom: 42px; }
+    .vm-stats .skel-card { min-height: 150px; }
     .gh-stars { margin-top: 18px; }
     .vm-stats { grid-template-columns: 1fr 1fr; gap: 12px; }
     .vm-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }

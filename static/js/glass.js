@@ -3,20 +3,15 @@
  * - 頂部日期、總覽頁的問候標題
  * - 側邊欄搜尋（過濾功能選單）
  * - 側邊欄底部的帳號名稱
- * - 主題切換鈕改用線條圖示（取代 emoji）
+ * - 主題切換鈕的說明文字
  * 所有使用者資料都用 textContent 顯示。
  */
 
-const _GLASS_SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path></svg>';
-const _GLASS_MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>';
-
-// 覆寫 ui.js 的 emoji 圖示：亮色時顯示月亮（切到暗色），暗色時顯示太陽（切到亮色）
+// 太陽／月亮圖示寫在 index.html，由 CSS 依主題顯示；這裡只更新說明文字與瀏覽器外框顏色
 window.updateThemeIcon = function () {
-    const btn = document.getElementById('theme-toggle');
-    if (!btn) return;
     const light = document.body.classList.contains('light-mode');
-    btn.innerHTML = light ? _GLASS_MOON : _GLASS_SUN;
-    btn.setAttribute('aria-label', light ? '切換成夜版（深色）' : '切換成晝版（淺色）');
+    document.querySelectorAll('#theme-toggle, #login-theme').forEach((btn) =>
+        btn.setAttribute('aria-label', light ? '切換成夜版（深色）' : '切換成晝版（淺色）'));
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', light ? '#F6EBDD' : '#0B1E3A');
 };
@@ -26,17 +21,10 @@ function _glassToday() {
     if (el) el.textContent = new Date().toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
 }
 
-function _glassGreeting() {
-    const h = new Date().getHours();
-    const word = h < 5 ? '夜深了' : h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '下午好' : '晚上好';
-    const user = localStorage.getItem('axis_user');
-    return user ? `${word}，${user}` : word;
-}
-
 function _glassApplyTitle(view) {
     if (view !== 'dashboard') return;
     const t = document.getElementById('page-title-text');
-    if (t) t.textContent = _glassGreeting();
+    if (t) t.textContent = window.axisGreeting();
 }
 
 function _glassProfile() {
@@ -80,12 +68,6 @@ document.addEventListener('DOMContentLoaded', () => {
     _glassToday();
     _glassProfile();
     window.updateThemeIcon();
-    const active = document.querySelector('.view-section.active');
-    if (active) {
-        _glassApplyTitle(active.id.replace('view-', ''));
-        _glassTabbar(active.id.replace('view-', ''));
-    }
-    const brand = document.querySelector('.sidebar .brand');
-    if (brand) brand.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') switchView('dashboard'); });
+    _glassTabbar(document.querySelector('.nav-item.active a')?.dataset.view);
     setInterval(_glassToday, 60000);
 });

@@ -7,12 +7,15 @@
     --axis-bg: #0b1e3a;
     --axis-bg-image: url("/static/assets/axis-bg-night.webp");
     --axis-bg-image-mobile: url("/static/assets/axis-bg-night-mobile.webp");
-    /* 圖還沒載到時先看到的漸層 */
+    /* 圖還沒載到時先看到的：同一張圖縮成 32px 的模糊版，底下再墊漸層 */
+    --axis-bg-lqip: url("data:image/webp;base64,UklGRtIAAABXRUJQVlA4IMYAAABwBQCdASogABIAPu1iqE2ppaOiMAgBMB2JQBge6/h5WzWpU2WpYQ3VC8zEHDUWkcNCyg2AAP6BVVEMW+GnHwEcM267EHMi0HVyr0j9F4/TPILJ8z5Wtf0/PTasOVKrGoOXt/hLLCLiYrsQXjd7ADL5S+6q/jU3AkYpPSEEAK2rcdEI6mV8t+Yijg3fXtNy81jU0qWHRlNNfK0WIjmfOOKsClKb04F9Eg9iMFKQ2IDPPwut0ly5sp5HnF98tObDfwZ4WnOCRgA=");
+    --axis-bg-lqip-mobile: url("data:image/webp;base64,UklGRvIAAABXRUJQVlA4IOYAAADQBQCdASoSACAAPu1iqU2ppaOiMAgBMB2JZACdEf/ngB3Qr0NI7Sw6qSjybyle36av6QCRsEaAAP7sQlgKSOtdEE96DVqGdWFug9C/Y1zpzJsJOm3VvIIti0eJk2NBBWyaEkwZ+V3oIInMMT4i9sQfo9S4XjdqHg08gvRHb9+za3idla7WzY5kwfzpcR5hkRUaypGjp4ffvwX+MJZRWFx2ju1HniZmQ3uC+vq2HAkGNewif8hg8Ry2sc9hphXoC9IKDHYS5IliIgS+5BvYUoI0GkFcvvQzZhakFKUF4iM29S67UbigAA==");
     --axis-bg-base: linear-gradient(180deg, #16203F 0%, #24365F 38%, #3A4660 62%, #2C3044 100%);
-    --axis-veil: linear-gradient(90deg, rgba(8, 18, 40, 0.34), transparent 60%), linear-gradient(180deg, rgba(8, 18, 40, 0.72), rgba(8, 20, 40, 0.58) 34%, rgba(7, 16, 32, 0.64));
-    --axis-veil-mobile: linear-gradient(180deg, rgba(8, 18, 40, 0.8), rgba(8, 20, 40, 0.72));
-    --axis-panel: rgba(12, 29, 54, 0.66);
+    --axis-veil: linear-gradient(180deg, rgba(8, 18, 40, 0.84), rgba(8, 20, 40, 0.7) 34%, rgba(7, 16, 32, 0.74));
+    --axis-veil-mobile: linear-gradient(180deg, rgba(8, 18, 40, 0.86), rgba(8, 20, 40, 0.76));
+    --axis-panel: rgba(12, 29, 54, 0.78);
     --axis-panel-solid: #12283F;
+    --axis-glass: linear-gradient(160deg, rgba(14, 34, 60, 0.5), rgba(10, 26, 48, 0.6));  /* 登入卡 */
     --axis-panel-side: rgba(11, 27, 50, 0.72);
     --axis-panel-border: rgba(190, 232, 222, 0.18);
     --axis-panel-blur: blur(16px) saturate(130%);
@@ -27,11 +30,14 @@
     --axis-bg: #F6EBDD;
     --axis-bg-image: url("/static/assets/axis-bg-day.webp");
     --axis-bg-image-mobile: url("/static/assets/axis-bg-day-mobile.webp");
+    --axis-bg-lqip: url("data:image/webp;base64,UklGRuYAAABXRUJQVlA4INoAAADQBQCdASogABIAPu1gqE2ppaOiMAgBMB2JZACdMtFpAB4CvP0pm8NdqYx11wpXC5g/hgxJa5ogAPzL5qA9dJM8BG7y+8jH0D2gRSbmTvgK3OAlB4jkI96jwkkDCzHrNKNtmbkAsrIydMy4ei3dhiiaQC6YK3yfy/CtnptMMLbhtCaqX2QSgDH6+kvWUT31uAX6SS9ohdzm43JIuUxRrGITLWIDsDV91Z6tVtmGlyitoO11Y3bBFFZGWzAlXktnw3Tw8MNsq+E9GN8COZv+NuGI5UTJcOZyG/IAAA==");
+    --axis-bg-lqip-mobile: url("data:image/webp;base64,UklGRugAAABXRUJQVlA4INwAAADwBQCdASoSACAAPu1gqE2ppaOiMAgBMB2JZACdMzNP/sex/wGJiqVEftQWypwtz/rrjGQcLP/8AAD94xCbbXbPRqpVc0tmFrSBrB2AIn7SFBOWg1hZD2SKlxIXf6nh7dYcQG2/ljozDr5WXv384Mhma9jf21ZZ6nfbeRK4/922XVUH86ZekaCnPBtN7IN0Sg6w/FRhcYWaYLRVAYQjX9Z4HxruvGc7Gm/j+XzT4fmoEqlCIsH/Iofjv54Q121nN4skcku7LKVpz0KUIWIedDqggLxI6VbIN/AnAAAA");
     --axis-bg-base: linear-gradient(180deg, #A9C3D6 0%, #F3DDB4 36%, #F0C9B4 64%, #D8B79A 100%);
-    --axis-veil: linear-gradient(90deg, rgba(255, 250, 243, 0.3), transparent 60%), linear-gradient(180deg, rgba(255, 250, 243, 0.74), rgba(255, 248, 240, 0.6) 34%, rgba(255, 247, 240, 0.66));
-    --axis-veil-mobile: linear-gradient(180deg, rgba(255, 250, 243, 0.78), rgba(255, 248, 240, 0.7));
-    --axis-panel: rgba(255, 253, 250, 0.76);
+    --axis-veil: linear-gradient(180deg, rgba(255, 250, 243, 0.86), rgba(255, 248, 240, 0.72) 34%, rgba(255, 247, 240, 0.76));
+    --axis-veil-mobile: linear-gradient(180deg, rgba(255, 250, 243, 0.88), rgba(255, 248, 240, 0.78));
+    --axis-panel: rgba(255, 253, 250, 0.84);
     --axis-panel-solid: #FFFDFA;
+    --axis-glass: linear-gradient(160deg, rgba(255, 253, 250, 0.5), rgba(255, 252, 247, 0.6));
     --axis-panel-side: rgba(255, 253, 250, 0.8);
     --axis-panel-border: rgba(255, 255, 255, 0.9);
     --axis-text: #12302F;

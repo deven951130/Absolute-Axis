@@ -28,6 +28,7 @@ const App = {
 
         // 2. 無論組件載入是否全部成功，都必須執行 boot()
         if (window.Stage) Stage.ready();
+        document.getElementById('boot-skel')?.remove();  // 骨架和真正的頁面在同一格畫面交換
         this.boot();
     },
 
@@ -67,14 +68,7 @@ const App = {
             if (loginOverlay) loginOverlay.style.display = 'none';
             
             // 同步頭像數據 (Sync Avatar across UI)
-            const savedAva = localStorage.getItem('axis_avatar');
-            const fallbackAva = "https://api.dicebear.com/7.x/avataaars/svg?seed=" + localStorage.getItem('axis_user');
-            const finalAva = (savedAva && savedAva.trim() !== "") ? savedAva : fallbackAva;
-            
-            const topAva = document.getElementById('top-avatar');
-            const popAva = document.getElementById('pop-avatar');
-            if (topAva) topAva.src = finalAva;
-            if (popAva) popAva.src = finalAva;
+            window.axisAvatar();
 
             const popName = document.getElementById('pop-name');
             const popRole = document.getElementById('pop-role');
@@ -125,14 +119,7 @@ const App = {
             
             document.body.classList.add('not-logged-in');
             const loginOverlay = document.getElementById('login-overlay');
-            if (loginOverlay) {
-                loginOverlay.style.display = 'flex';
-                // 隱藏關閉按鈕，使其無法被手動關閉
-                const closeBtn = loginOverlay.querySelector('.login-close');
-                if (closeBtn) closeBtn.style.display = 'none';
-                // 移除點擊背景關閉事件
-                loginOverlay.setAttribute('onclick', '');
-            }
+            if (loginOverlay) loginOverlay.style.display = 'flex';
             
             // 底層視圖切換至 dashboard
             if (typeof switchView === 'function') switchView('dashboard', false);
