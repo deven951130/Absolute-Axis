@@ -6,6 +6,7 @@ import os
 from app.models import CreateUserRequest, AdminUserUpdate
 from app.naming import USERNAME_RULE, valid_username
 from app.utils import get_current_user_obj, get_password_hash, log_event
+from app import storage
 from app.config import NAS_ROOT, QUOTA_PER_USER
 from app.database import get_db, User, FileStar, FileShare
 
@@ -107,6 +108,7 @@ def delete_user(username: str, user: dict = Depends(get_current_user_obj), db: S
         except Exception as e:
             print(f"Error removing user trash path {user_trash_path}: {e}")
             
+    storage.delete_owner(username)
     log_event(user["username"], f"Admin: Deleted user {username}")
     return {"status": "ok"}
 

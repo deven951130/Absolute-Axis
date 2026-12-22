@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models import ProfileUpdate
 from app.naming import USERNAME_RULE, valid_username
 from app.utils import get_current_user_obj, get_password_hash, log_event
+from app import storage
 from app.config import NAS_ROOT
 from app.database import get_db, User
 
@@ -35,6 +36,8 @@ def update_profile(req: ProfileUpdate, user: dict = Depends(get_current_user_obj
         if os.path.exists(old_path): 
             os.rename(old_path, new_path)
             
+        # 星號、共用、版本、垃圾桶跟著新名稱走
+        storage.rename_owner(old_name, req.new_name)
         user_obj.username = req.new_name
         final_name = req.new_name
         log_event(old_name, f"Identity: Rename to {final_name}")

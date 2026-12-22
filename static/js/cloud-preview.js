@@ -9,31 +9,39 @@ const CloudPreview = {
         '.svg', '.c', '.cpp', '.h', '.java', '.go', '.rs', '.sh', '.bat', '.ps1', '.sql', '.srt', '.vtt'],
     seq: 0,
     lastFocus: null,
+    list: [],
+    file: null,
 
-    async ticket(path, owner = '') {
+    async ticket(path, space = '') {
         const res = await authFetch('/api/nas/ticket', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ path, owner: owner || null }),
+            body: JSON.stringify({ path, space }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.detail || '讀不到檔案');
         return data;
     },
 
-    async open(file) {
+    /** list：同一個畫面的其他檔案，可用左右鍵切換 */
+    async open(file, list = this.list) {
         const modal = document.getElementById('modal-preview');
-        if (!modal) return;
+        if (!modal || !file) return;
+        Object.assign(this, { file, list });
+        const at = list.indexOf(file);
+        document.getElementById('preview-pos').textContent = at >= 0 && list.length > 1 ? `${at + 1} / ${list.length}` : '';
+        document.getElementById('preview-prev').hidden = document.getElementById('preview-next').hidden = at < 0 || list.length < 2;
         const seq = ++this.seq;
-        if (modal.style.display !== 'flex') this.lastFocus = document.activeElement;
+        const fresh = modal.style.display !== 'flex';
+        if (fresh) this.lastFocus = document.activeElement;
         document.getElementById('preview-filename').textContent = file.path.split('/').pop();
         modal.style.display = 'flex';
-        modal.querySelector('[data-close]').focus();
+        if (fresh) modal.querySelector('[data-close]').focus();
         this.show('loading', h('div', { class: 'pv-bar', 'aria-hidden': 'true' }, h('i')), h('p', { class: 'pv-note', role: 'status', text: '正在讀取檔案…' }));
 
         const ext = (file.ext || '').toLowerCase();
         try {
             if (this.TEXT_EXT.includes(ext)) return await this.openText(file, seq);
-            const t = await this.ticket(file.path, file.owner);
+            const t = await this.ticket(file.path, file.space);
             if (seq !== this.seq) return;
             this.openMedia(file, t, seq);
         } catch (err) {
@@ -68,7 +76,7 @@ const CloudPreview = {
     },
 
     async openText(file, seq) {
-        const q = `path=${encodeURIComponent(file.path)}${file.owner ? '&owner=' + encodeURIComponent(file.owner) : ''}`;
+        const q = `path=${encodeURIComponent(file.path)}&space=${encodeURIComponent(file.space || '')}`;
         const res = await authFetch(`/api/nas/download?${q}`, { headers: { Range: `bytes=0-${this.TEXT_LIMIT - 1}` } });
         let text = '';
         let cut = false;
@@ -98,8 +106,14 @@ const CloudPreview = {
             h('p', { text: message, role: 'alert' }),
             h('div', { class: 'dlg-actions' },
                 retry ? h('button', { type: 'button', class: 'btn btn-outline', text: '再試一次', onclick: () => this.open(file) }) : null,
-                h('button', { type: 'button', class: 'btn btn-primary', text: '下載檔案', onclick: () => NASManager.download(file.path, file.owner) })));
+                h('button', { type: 'button', class: 'btn btn-primary', text: '下載檔案', onclick: () => this.download() })));
     },
+
+    step(n) {
+        const at = this.list.indexOf(this.file);
+        if (at >= 0 && this.list.length > 1) this.open(this.list[(at + n + this.list.length) % this.list.length]);
+    },
+    download() { if (this.file) NASManager.download(this.file.path, this.file.space); },
 
     close() {
         this.seq++;  // 還在路上的讀取全部作廢
@@ -114,5 +128,10 @@ window.CloudPreview = CloudPreview;
 
 document.addEventListener('keydown', (e) => {
     const modal = document.getElementById('modal-preview');
-    if (e.key === 'Escape' && modal && modal.style.display === 'flex') CloudPreview.close();
+    if (!modal || modal.style.display !== 'flex' || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape') CloudPreview.close();
+    // 影片與聲音的左右鍵留給播放器快轉
+    else if (e.key === 'ArrowLeft' && !/^(VIDEO|AUDIO)$/.test(e.target.tagName)) CloudPreview.step(-1);
+    else if (e.key === 'ArrowRight' && !/^(VIDEO|AUDIO)$/.test(e.target.tagName)) CloudPreview.step(1);
+    else if (e.key === ' ' && e.target === modal.querySelector('[data-close]')) { e.preventDefault(); CloudPreview.close(); }
 });

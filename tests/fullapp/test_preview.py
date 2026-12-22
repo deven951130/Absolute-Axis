@@ -5,7 +5,7 @@ from axkit import client, new_user, put
 
 
 def _ticket(headers, path, owner=None):
-    return client.post("/api/nas/ticket", json={"path": path, "owner": owner}, headers=headers)
+    return client.post("/api/nas/ticket", json={"path": path, "space": f"u:{owner}" if owner else ""}, headers=headers)
 
 
 def test_ticket_streams_ranges_without_login_header():

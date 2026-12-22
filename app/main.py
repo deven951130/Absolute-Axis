@@ -7,9 +7,10 @@ from sqlalchemy import text
 
 # Config mapping & Routers
 from app.config import BASE_PATH, ALLOWED_ORIGINS
-from app.database import engine, Base
+from app.database import engine, Base, ensure_columns
 from app.utils import init_db_user
-from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy
+from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy, cloud, share_links
+from app import features
 
 # 不對外提供 API 文件頁與 openapi.json（安全性修正：不公開完整 API 清單）
 app = FastAPI(title="Absolute Axis Server", docs_url=None, redoc_url=None, openapi_url=None)
@@ -71,6 +72,8 @@ try:
 except Exception as e:
     print(f"[DB_UPGRADE] Warning: failed to auto-upgrade users table schema: {e}")
 
+ensure_columns("file_shares", {"permission": "VARCHAR DEFAULT 'view'", "expires_at": "DATETIME"})
+
 init_db_user()
 
 # Minecraft 省電成效：容器模式時每分鐘記錄一次狀態（DeviceHub spec/power-saving.md §6.3）
@@ -109,6 +112,9 @@ app.include_router(devicehub.router)
 app.include_router(goals.router)
 app.include_router(assistant.router)
 app.include_router(deploy.router)
+app.include_router(features.router)
+app.include_router(cloud.router)
+app.include_router(share_links.router)
 
 
 # ----------------- 靜態與首頁路由 -----------------

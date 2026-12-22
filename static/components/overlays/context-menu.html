@@ -1,11 +1,2 @@
-<!-- Absolute Axis - NAS Context Menu Overlay Module -->
-<div id="nas-context-menu" class="context-menu" style="display: none;">
-    <button type="button" class="context-menu-item" id="cm-open" onclick="cmAction('open')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span>開啟</span></button>
-    <button type="button" class="context-menu-item" id="cm-dl" onclick="cmAction('dl')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.5 4.5L16.5 11M5 20h14"></path></svg><span>下載</span></button>
-    <button type="button" class="context-menu-item" id="cm-share" onclick="cmAction('share')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg><span>共用</span></button>
-    <button type="button" class="context-menu-item" id="cm-star" onclick="cmAction('star')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg><span>加上或移除星號</span></button>
-    <hr>
-    <button type="button" class="context-menu-item good" id="cm-restore" style="display:none;" onclick="cmAction('restore')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h10a5 5 0 0 1 0 10H9M8 5L4 9l4 4"></path></svg><span>還原</span></button>
-    <button type="button" class="context-menu-item bad" id="cm-trash" onclick="cmAction('trash')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13"></path></svg><span>移到最近刪除</span></button>
-    <button type="button" class="context-menu-item bad" id="cm-del" style="display:none;" onclick="cmAction('delete')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13"></path></svg><span>永久刪除（無法復原）</span></button>
-</div>
+<!-- Absolute Axis - 私有雲選單：項目由 nas.js 的 openMenu() 依檔案與權限產生 -->
+<div id="nas-context-menu" class="context-menu" role="menu" style="display: none;"></div>

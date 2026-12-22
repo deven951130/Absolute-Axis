@@ -5,7 +5,7 @@
 const App = {
     components: {
         views: ['dashboard', 'virtual', 'smart', 'cloud', 'nas-mgnt', 'metrics', 'admin', 'settings', 'placeholder', 'multiverse', 'gigs', 'opensource', 'feedback', 'goals', 'assistant'],
-        modals: ['profile', 'avatar', 'share', 'preview', 'mkdir', 'deploy-vm', 'admin-edit', 'create-user'],
+        modals: ['profile', 'avatar', 'preview', 'deploy-vm', 'admin-edit', 'create-user'],
         overlays: ['popover', 'context-menu']
     },
 
