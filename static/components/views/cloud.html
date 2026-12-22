@@ -25,9 +25,9 @@
                 <div class="files-new">
                     <button type="button" class="btn btn-primary" onclick="toggleNewMenu()" style="padding: 9px 18px;">＋ 新增</button>
                     <div id="new-menu" class="context-menu files-menu" style="display: none;">
-                        <div class="context-menu-item" onclick="promptMkdir()" role="button" tabindex="0">新增資料夾</div>
-                        <div class="context-menu-item" onclick="triggerUpload(false)" role="button" tabindex="0">上傳檔案</div>
-                        <div class="context-menu-item" style="color: var(--accent-color); border-top: 1px solid var(--border-color);" onclick="triggerUpload(true)" role="button" tabindex="0">上傳並重啟服務</div>
+                        <button type="button" class="context-menu-item" onclick="promptMkdir()">新增資料夾</button>
+                        <button type="button" class="context-menu-item" onclick="triggerUpload(false)">上傳檔案</button>
+                        <button type="button" class="context-menu-item" onclick="triggerUpload(true)">上傳並重啟服務</button>
                         <input type="file" id="nas-up" style="display: none;" onchange="nasUpload()">
                     </div>
                 </div>
@@ -42,7 +42,7 @@
             </div>
 
             <div id="nas-explorer" class="file-grid">
-                <div class="files-empty w-muted">正在載入…</div>
+                <div class="skel-set" role="status"><span class="sr-only">載入中</span><div class="skel-card" aria-hidden="true"><i class="skel dot"></i><i class="skel w80"></i></div><div class="skel-card" aria-hidden="true"><i class="skel dot"></i><i class="skel w80"></i></div><div class="skel-card" aria-hidden="true"><i class="skel dot"></i><i class="skel w80"></i></div><div class="skel-card" aria-hidden="true"><i class="skel dot"></i><i class="skel w80"></i></div><div class="skel-card" aria-hidden="true"><i class="skel dot"></i><i class="skel w80"></i></div><div class="skel-card" aria-hidden="true"><i class="skel dot"></i><i class="skel w80"></i></div></div>
             </div>
 
             <p class="files-hint w-muted">經 Cloudflare 連線時，單一檔案上傳上限 100 MB；大檔案請改用 Tailscale 內網連線。</p>

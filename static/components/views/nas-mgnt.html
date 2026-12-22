@@ -4,7 +4,7 @@
         <section class="widget w2 nas-pool" aria-labelledby="nas-pool-title">
             <p id="nas-pool-title" class="w-cap" style="color:#2FB463"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>儲存池</p>
             <div id="nas-pools" class="nas-rows">
-                <p class="w-muted nas-info">偵測中…</p>
+                <span class="sr-only">載入中</span><i class="skel w50"></i>
             </div>
         </section>
 
@@ -20,7 +20,7 @@
         </section>
 
         <div id="nas-disks" class="nas-disks" aria-live="polite">
-            <section class="widget nas-disk"><p class="w-muted nas-info">讀取硬碟中…</p></section>
+            <div class="skel-set" role="status"><span class="sr-only">載入中</span><div class="skel-card" aria-hidden="true"><i class="skel w50"></i><i class="skel big"></i><i class="skel "></i><i class="skel w80"></i></div><div class="skel-card" aria-hidden="true"><i class="skel w50"></i><i class="skel big"></i><i class="skel "></i><i class="skel w80"></i></div><div class="skel-card" aria-hidden="true"><i class="skel w50"></i><i class="skel big"></i><i class="skel "></i><i class="skel w80"></i></div></div>
         </div>
 
         <p id="nas-container-note" class="w-muted nas-note nas-wide" hidden>主控台跑在容器裡：主機另外掛載的硬碟，容器內看不到它的掛載點，所以只能顯示容量與健康狀態，算不出已用空間。</p>

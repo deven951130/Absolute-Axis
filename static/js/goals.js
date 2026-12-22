@@ -61,7 +61,7 @@ async function loadGoals() {
         window.goalsData = await _goalsApi('GET', '/api/goals');
         renderGoals();
     } catch (e) {
-        box.replaceChildren(h('p', { class: 'w-muted post-empty', text: '無法取得專案目標（需要管理員權限）' }));
+        box.replaceChildren(axisState('error', '讀不到專案目標', '需要管理員權限；如果你是管理員，請再試一次。', { retry: loadGoals, boxed: true }));
     }
 }
 
@@ -323,8 +323,9 @@ function renderGoals() {
 
     const projects = (window.goalsData.projects || []).filter((p) => (p.status || 'active') === _goalsTab);
     if (!projects.length) {
-        box.replaceChildren(h('p', { class: 'w-muted post-empty goals-none',
-            text: _goalsTab === 'active' ? '還沒有開發中的專案。按「新增專案」開始追蹤。' : '這個分類目前沒有專案。' }));
+        box.replaceChildren(_goalsTab === 'active'
+            ? axisState('empty', '還沒有開發中的專案', '按右上角「新增專案」開始追蹤。', { boxed: true })
+            : axisState('empty', '這個分類沒有專案', '', { boxed: true }));
         return;
     }
     box.replaceChildren(...projects.map((p) => _goalsCard(p, weekKey, weekLabel, days, todayStr)));

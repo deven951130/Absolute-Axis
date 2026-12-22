@@ -50,23 +50,23 @@ async function loadGitHubRepos() {
         console.error('Failed to load github config in view:', e);
     }
 
-    const note = (text) => grid.replaceChildren(h('p', { class: 'w-muted post-empty', text }));
+    const failed = () => grid.replaceChildren(axisState('error', '讀不到開源專案', '', { retry: loadGitHubRepos, boxed: true }));
     try {
         const res = await authFetch('/api/github/repos');
         if (!res.ok) {
-            note('無法取得開源專案');
+            failed();
             return;
         }
         const repos = await res.json();
         if (!repos.length) {
-            note(authorSet ? '還沒有任何公開專案。'
-                           : '還沒設定 GitHub 帳號：管理員到「系統設定 › 開源專案平台」填入帳號後，就會自動同步公開專案。');
+            grid.replaceChildren(authorSet ? axisState('empty', '還沒有公開專案', '', { boxed: true })
+                : axisState('empty', '還沒設定 GitHub 帳號', '管理員到「系統設定 › 模組化功能」填入帳號後，就會自動同步公開專案。', { boxed: true }));
             return;
         }
         grid.replaceChildren(...repos.map((repo) => _osCard(repo, isAdmin)));
     } catch (e) {
         console.error('Failed to load repos:', e);
-        note('載入開源專案時發生錯誤');
+        failed();
     }
 }
 

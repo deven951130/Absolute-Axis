@@ -84,12 +84,18 @@ const _DOCKER_ICON = {
 async function loadDocker() {
     const el = document.getElementById('docker-list');
     if (!el) return;
-    const r = await authFetch('/api/docker/containers');
-    if (!r.ok) return;
-    const list = await r.json();
+    let list;
+    try {
+        const r = await authFetch('/api/docker/containers');
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        list = await r.json();
+    } catch (e) {
+        el.replaceChildren(axisState('error', '讀不到容器清單', 'Docker 可能沒有啟動。', { retry: loadDocker }));
+        return;
+    }
 
     if (!Array.isArray(list) || list.length === 0) {
-        el.replaceChildren(h('p', { class: 'w-muted', style: 'margin: 0; padding: 18px 0; text-align: center;', text: '沒有容器。' }));
+        el.replaceChildren(axisState('empty', '還沒有容器'));
         return;
     }
 

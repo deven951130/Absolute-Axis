@@ -3,9 +3,14 @@ window.allUsersCache = [];
 let currentFilter = 'all';
 
 async function loadUsers() {
-    const res = await authFetch('/api/admin/users');
-    if (!res.ok) return;
-    window.allUsersCache = await res.json();
+    try {
+        const res = await authFetch('/api/admin/users');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        window.allUsersCache = await res.json();
+    } catch (e) {
+        document.getElementById('user-table-body')?.replaceChildren(axisState('error', '讀不到成員清單', '', { retry: loadUsers }));
+        return;
+    }
     renderUsers();
     loadDeployStatus();
 }
@@ -74,8 +79,7 @@ function renderUsers() {
     const filtered = users.filter((u) => currentFilter === 'all'
         || (u.status || 'Approved').toLowerCase() === currentFilter.toLowerCase());
     if (!filtered.length) {
-        list.replaceChildren(h('div', { class: 'ios-row static' },
-            h('span', { class: 'ios-label ios-muted', text: currentFilter === 'Pending' ? '沒有等待核准的申請。' : '沒有符合的成員。' })));
+        list.replaceChildren(axisState('empty', currentFilter === 'Pending' ? '沒有等待核准的申請' : '沒有符合的成員'));
         return;
     }
     const me = localStorage.getItem('axis_user');

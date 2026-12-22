@@ -18,7 +18,7 @@ window.updateThemeIcon = function () {
     btn.innerHTML = light ? _GLASS_MOON : _GLASS_SUN;
     btn.setAttribute('aria-label', light ? '切換成暗色' : '切換成亮色');
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', light ? '#EEF0F5' : '#07080C');
+    if (meta) meta.setAttribute('content', light ? '#E9ECF8' : '#060817');
 };
 
 function _glassToday() {

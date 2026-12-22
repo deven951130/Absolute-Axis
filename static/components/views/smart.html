@@ -1,18 +1,13 @@
 <!-- Absolute Axis - Smart Control View Module (Smart Home) -->
 <div id="view-smart" class="view-section">
 
-    <!-- 頂部頁籤導覽列 (模擬手機 Bottom Nav) -->
-    <div style="display: flex; gap: 10px; margin-bottom: 1.5rem; background: var(--surface-2); padding: 8px; border-radius: 12px; border: 1px solid var(--border-color);">
-        <button class="btn btn-outline smart-tab-btn active" data-tab="home" onclick="switchSmartTab('home')" style="flex:1; border:none; background:var(--accent-color); color:var(--on-accent); font-weight:800;">
-            總覽
-        </button>
-        <button class="btn btn-outline smart-tab-btn" data-tab="data" onclick="switchSmartTab('data')" style="flex:1; border:none; font-weight:800;">
-            歷史
-        </button>
-        <button class="btn btn-outline smart-tab-btn" data-tab="devices" onclick="switchSmartTab('devices')" style="flex:1; border:none; font-weight:800;">
-            綁定裝置
-        </button>
+    <!-- 分頁（smart.js switchSmartTab） -->
+    <div class="smart-tabs" role="group" aria-label="智慧宅控分頁">
+        <button type="button" class="btn smart-tab-btn active" data-tab="home" aria-pressed="true" onclick="switchSmartTab('home')">總覽</button>
+        <button type="button" class="btn smart-tab-btn" data-tab="data" aria-pressed="false" onclick="switchSmartTab('data')">歷史</button>
+        <button type="button" class="btn smart-tab-btn" data-tab="devices" aria-pressed="false" onclick="switchSmartTab('devices')">綁定裝置</button>
     </div>
+    <div class="stale" role="status" hidden>即時資料暫時中斷，會自動重試。</div>
 
     <!-- ============================================== -->
     <!-- TAB 1: 首頁：管理員看 DeviceHub（電源、設備、虛擬機）；其他人看原本的 Blynk 環境數據 -->
@@ -91,126 +86,37 @@
                 ・<b>Blynk 溫濕度感測器</b>：設定 <code>BLYNK_TOKEN</code>。
             </div>
         </section>
-        <!-- 頂部中樞狀態與連線橫幅 -->
-        <div id="smart-status-banner" style="
-            display: flex; align-items: center; gap: 16px;
-            background: var(--card-bg);
-            border: 1px solid var(--border-color); 
-            border-radius: 12px; padding: 1.2rem 1.8rem; margin-bottom: 2rem;
-            position: relative; overflow: hidden;
-        ">
-            <div style="position:absolute; top:-30px; right:-30px; width:120px; height:120px;
-                background: radial-gradient(circle, var(--accent-glow), transparent);
-                border-radius:50%; pointer-events:none;"></div>
-            <div id="smart-blynk-dot" class="status-dot online pulse" style="background:var(--off-color); flex-shrink:0; transition:0.3s; width:12px; height:12px;"></div>
-            <div>
-                <div style="font-size:1rem; font-weight:900; letter-spacing:0.5px;">
-                    🏡 智慧宅控中樞系統 — 運作中
-                </div>
-                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:3px; font-weight:700;">
-                    對接 ESP32 開發板與 Blynk IoT 雲端伺服器
-                </div>
+        <!-- 狀態列 -->
+        <section id="smart-status-banner" class="widget mv-banner">
+            <span id="smart-blynk-dot" class="status-dot"></span>
+            <div class="mv-banner-text">
+                <p class="mv-banner-title">環境感測</p>
+                <p class="w-muted mv-banner-sub">ESP32 經 Blynk 回報</p>
             </div>
-            <div style="margin-left:auto; font-size:0.75rem; color:var(--text-muted); font-weight:700;">
-                數據同步：<span id="smart-last-update">--:--:--</span>
-            </div>
-            <button class="btn btn-outline" style="padding:6px 14px; font-size:0.78rem; flex-shrink:0;"
-                onclick="loadSmart()">↺ 刷新數據</button>
-        </div>
+            <span class="w-muted mv-updated">更新於 <span id="smart-last-update">--:--:--</span></span>
+            <button type="button" class="btn btn-outline btn-sm" onclick="loadSmart()">重新整理</button>
+        </section>
 
-        <!-- 主要區塊：中樞主機環境數據 (雙欄佈局) -->
-        <div style="display:grid; grid-template-columns: 3fr 2fr; gap:1.8rem; margin-bottom:1.8rem;">
-            
-            <!-- 左欄：中樞主機環境數據 (主要區塊) -->
-            <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; min-height:300px;">
+        <div class="env-grid">
+            <section class="widget flat" aria-labelledby="env-cap">
+                <h2 id="env-cap" class="w-cap" style="--cap: #FFB057;">房間環境</h2>
+                <div class="env-reads">
+                    <div class="env-read">溫度<b id="smart-sensor-temp">--°C</b></div>
+                    <div class="env-read">相對濕度<b id="smart-sensor-humid">--%</b></div>
+                </div>
+                <div class="smart-info-row"><span class="w-muted">體感溫度</span><strong id="smart-feels-temp">--°C</strong></div>
+                <div class="smart-info-row"><span class="w-muted">舒適度</span><span id="smart-comfort-status" class="pill">評估中</span></div>
+            </section>
+            <section class="widget flat" aria-labelledby="env-link">
+                <h2 id="env-link" class="w-cap" style="--cap: #74C0FF;">感測器連線</h2>
                 <div>
-                    <div class="card-title" style="font-size:1.05rem; margin-bottom:0.5rem; justify-content:space-between;">
-                        <span>🌡️ 中樞主機環境數據</span>
-                        <span style="font-size:0.65rem; background:color-mix(in srgb, var(--accent-color) 15%, transparent); color:var(--accent-color);
-                            border:1px solid color-mix(in srgb, var(--accent-color) 40%, transparent); border-radius:10px; padding:2px 8px; font-weight:800;">ESP32 ACTIVE</span>
-                    </div>
-                    <div style="font-size:0.72rem; color:var(--text-muted); margin-bottom:1.5rem; font-weight:700;">
-                        讀取自實體房間之 DHT11 / DHT22 溫濕度感測器數據
-                    </div>
+                    <div class="smart-info-row"><span class="w-muted">通訊協定</span><span>HTTPS GET API</span></div>
+                    <div class="smart-info-row"><span class="w-muted">硬體單元</span><span>ESP-32S 開發板</span></div>
+                    <div class="smart-info-row"><span class="w-muted">雲端平台</span><span>Blynk IoT Cloud</span></div>
+                    <div class="smart-info-row"><span class="w-muted">感測核心</span><span>DHT11／DHT22 模組</span></div>
+                    <div class="smart-info-row"><span class="w-muted">連線狀態</span><strong id="smart-blynk-status">檢查中…</strong></div>
                 </div>
-
-                <!-- 環境數據卡片展示格 -->
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1.5rem; flex:1; align-items:center;">
-                    <!-- 溫度卡 -->
-                    <div style="background:var(--surface-2); border:1px solid var(--border-color); border-radius:10px; padding:1.5rem; display:flex; align-items:center; gap:20px; transition:0.2s;" onmouseover="this.style.borderColor='var(--accent-color)'" onmouseout="this.style.borderColor='var(--border-color)'">
-                        <div style="font-size:2.5rem; filter:drop-shadow(0 0 10px color-mix(in srgb, var(--warning-color) 20%, transparent));">🌡️</div>
-                        <div>
-                            <div style="font-size:0.7rem; color:var(--text-muted); font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">實時房間溫度</div>
-                            <div id="smart-sensor-temp" style="font-size:2rem; font-weight:900; color:var(--text-main); margin-top:4px;">--°C</div>
-                        </div>
-                    </div>
-
-                    <!-- 濕度卡 -->
-                    <div style="background:var(--surface-2); border:1px solid var(--border-color); border-radius:10px; padding:1.5rem; display:flex; align-items:center; gap:20px; transition:0.2s;" onmouseover="this.style.borderColor='var(--accent-color)'" onmouseout="this.style.borderColor='var(--border-color)'">
-                        <div style="font-size:2.5rem; filter:drop-shadow(0 0 10px color-mix(in srgb, var(--accent-color) 20%, transparent));">💧</div>
-                        <div>
-                            <div style="font-size:0.7rem; color:var(--text-muted); font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">相對環境濕度</div>
-                            <div id="smart-sensor-humid" style="font-size:2rem; font-weight:900; color:var(--text-main); margin-top:4px;">--%</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 環境分析資訊列 -->
-                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--surface-2); border:1px solid var(--border-color); border-radius:8px; padding:12px 18px; margin-top:1.5rem; font-size:0.8rem;">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="color:var(--text-muted);">計算體感溫度：</span>
-                        <strong id="smart-feels-temp" style="color:var(--accent-color); font-weight:800;">--°C</strong>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px;">
-                        <span style="color:var(--text-muted);">環境舒適評估：</span>
-                        <span id="smart-comfort-status" style="
-                            background:color-mix(in srgb, var(--success-color) 15%, transparent); color:var(--success-color);
-                            padding:2px 10px; border-radius:12px; font-weight:800; font-size:0.72rem;
-                        ">評估中</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 右欄：Blynk / ESP32 硬體與雲端連線指標 -->
-            <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; min-height:300px;">
-                <div>
-                    <div class="card-title" style="font-size:1.05rem; margin-bottom:1.2rem;">
-                        <span>⚙️ Blynk API 硬體雲端對接</span>
-                    </div>
-                    
-                    <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div class="smart-info-row">
-                            <span class="smart-label">通訊協定</span>
-                            <span class="smart-value">HTTPS GET API</span>
-                        </div>
-                        <div class="smart-info-row">
-                            <span class="smart-label">硬體單元</span>
-                            <span class="smart-value">ESP-32S 開發板</span>
-                        </div>
-                        <div class="smart-info-row">
-                            <span class="smart-label">雲端平台</span>
-                            <span class="smart-value" style="color:var(--warning-color);">Blynk IoT Cloud</span>
-                        </div>
-                        <div class="smart-info-row">
-                            <span class="smart-label">感測核心</span>
-                            <span class="smart-value">DHT11 / DHT22 模組</span>
-                        </div>
-                        <div class="smart-info-row">
-                            <span class="smart-label">偏好模式</span>
-                            <span class="smart-value" style="color:var(--accent-color);">Default Mode</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div style="border-top:1px solid var(--border-color); padding-top:1rem; margin-top:1rem; text-align:center;">
-                    <div style="font-size:0.65rem; color:var(--text-muted); font-weight:800; margin-bottom:5px; text-transform:uppercase;">
-                        Blynk 伺服器回應狀態
-                    </div>
-                    <div style="font-size:0.8rem; font-weight:800; color:var(--success-color);" id="smart-blynk-status">
-                        ● 連線正常 (CONNECTED)
-                    </div>
-                </div>
-            </div>
+            </section>
         </div>
         </div>
     </div>

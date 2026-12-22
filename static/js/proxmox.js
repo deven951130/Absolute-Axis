@@ -35,7 +35,7 @@ async function loadProxmoxStatus() {
 
     try {
         const res = await authFetch('/api/proxmox/status');
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const nodes = await res.json();
         if (!Array.isArray(nodes)) {
             // 沒設定 Proxmox（.env 的 PVE_HOST）：顯示說明，Docker 容器照常可用
@@ -45,17 +45,21 @@ async function loadProxmoxStatus() {
                     text: '在 .env 設定 PVE_HOST 與 API token（PVE_TOKEN_ID／PVE_TOKEN_SECRET）後重新啟動，虛擬機就會出現在這裡。下方的 Docker 容器不受影響。' })));
             return;
         }
+        if (!nodes.length) {
+            el.replaceChildren(axisState('empty', '沒有可用的節點', '', { boxed: true }));
+            return;
+        }
         const cards = [];
         nodes.forEach((node) => {
             const up = node.status === 'online';
             const mem = node.memory || {};
             const gb = (b) => (b / 1024 ** 3).toFixed(1);
-            const statCard = (ring, title, sub) => _pveEl('section', { class: 'widget', style: 'min-height: 140px; flex-direction: row; align-items: center; gap: 16px;' },
-                ring, _pveEl('div', {}, _pveEl('div', { class: 'w-muted', style: 'font-size: 13px;', text: title }), _pveEl('div', { style: 'font-size: 15px; font-weight: 600; margin-top: 2px;', text: sub })));
+            const statCard = (ring, title, sub) => _pveEl('section', { class: 'widget vm-stat' },
+                ring, _pveEl('div', {}, _pveEl('small', { text: title }), _pveEl('strong', { text: sub })));
             cards.push(statCard(_pveRing(node.cpu, '#34D17A', `${Math.round(node.cpu)}%`), 'CPU', node.name));
             cards.push(statCard(_pveRing(mem.percent || 0, '#4C8DFF', `${Math.round(mem.percent || 0)}%`), '記憶體',
                 mem.total ? `${gb(mem.used)} / ${gb(mem.total)} GB` : '—'));
-            cards.push(_pveEl('section', { class: 'widget', style: 'min-height: 140px; justify-content: center; gap: 4px;' },
+            cards.push(_pveEl('section', { class: 'widget flat', style: 'justify-content: center; gap: 4px;' },
                 _pveEl('div', { class: 'w-muted', style: 'font-size: 13px;', text: `節點 ${node.name}` }),
                 _pveEl('div', { style: `display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700;` },
                     _pveEl('span', { style: `width: 10px; height: 10px; border-radius: 50%; background: ${up ? 'var(--success-color)' : 'var(--danger-color)'};` }),
@@ -65,6 +69,7 @@ async function loadProxmoxStatus() {
         el.replaceChildren(...cards);
     } catch (e) {
         console.error("Proxmox load error:", e);
+        el.replaceChildren(axisState('error', '讀不到 Proxmox 節點', '主機可能離線，或 API token 失效。', { retry: loadProxmoxStatus, boxed: true }));
     }
 }
 
@@ -79,11 +84,12 @@ async function loadProxmoxVMs() {
 
     try {
         const res = await authFetch('/api/proxmox/vms');
-        if (!res.ok) return;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const vms = await res.json();
 
         if (vms.length === 0) {
-            el.replaceChildren(_pveEl('p', { class: 'w-muted', text: '沒有找到虛擬機。' }));
+            el.replaceChildren(axisState('empty', '還沒有虛擬機', '在 Proxmox 建立後會出現在這裡。', { boxed: true }));
+            loadVMAccounts();
             return;
         }
 
@@ -114,6 +120,8 @@ async function loadProxmoxVMs() {
         loadVMAccounts();
     } catch (e) {
         console.error("Proxmox VM load error:", e);
+        el.replaceChildren(axisState('error', '讀不到虛擬機清單', '', { retry: loadProxmoxVMs, boxed: true }));
+        loadVMAccounts();
     }
 }
 
@@ -127,7 +135,7 @@ window.sendVMAction = async function(vmid, node, action, type) {
             setTimeout(() => loadProxmoxVMs(), 1000);
         } else {
             const d = await res.json();
-            alert(`操作失敗: ${d.detail}`);
+            toastText(`操作失敗：${d.detail}`, 'error');
         }
     } catch (err) {
         alert("網路錯誤");
@@ -141,18 +149,19 @@ let allVMAccounts = [];
 window.loadVMAccounts = async function() {
     const tbody = document.getElementById('vm-accounts-table-body');
     if (!tbody) return;
+    const note = (state) => tbody.replaceChildren(_pveEl('tr', {}, _pveEl('td', { colspan: 5 }, state)));
     
     try {
         const res = await authFetch('/api/proxmox/vm_users');
         if (!res.ok) {
-            tbody.innerHTML = '<tr><td colspan="5" style="padding:20px; text-align:center; color:var(--text-muted);">載入帳號失敗</td></tr>';
+            note(axisState('error', '讀不到帳號清單', '', { retry: loadVMAccounts }));
             return;
         }
         allVMAccounts = await res.json();
         
         tbody.innerHTML = '';
         if (allVMAccounts.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" style="padding:20px; text-align:center; color:var(--text-muted);">尚未建立任何虛擬機帳號</td></tr>';
+            note(axisState('empty', '還沒有虛擬機帳號', '用旁邊的表單建立第一個。'));
             return;
         }
         
@@ -160,19 +169,20 @@ window.loadVMAccounts = async function() {
             // 密碼預設遮住，按「顯示」才看得到（避免旁人瞄到）
             const pass = _pveEl('span', { class: 'num', text: '••••••••' });
             let shown = false;
-            const toggle = _pveEl('button', { type: 'button', class: 'btn btn-outline', style: 'padding: 3px 10px; font-size: 12px; margin-left: 8px;', text: '顯示',
+            const toggle = _pveEl('button', { type: 'button', class: 'btn btn-outline btn-sm', style: 'margin-left: 8px;', text: '顯示',
                 onclick: () => { shown = !shown; pass.textContent = shown ? acc.password : '••••••••'; toggle.textContent = shown ? '隱藏' : '顯示'; } });
             const tr = _pveEl('tr', {},
-                _pveEl('td', { style: 'font-weight: 600;', text: acc.username }),
-                _pveEl('td', {}, pass, toggle),
-                _pveEl('td', { text: acc.vmid || '通用' }),
-                _pveEl('td', { class: 'w-muted', text: acc.description || '' }),
+                _pveEl('td', { style: 'font-weight: 600;', 'data-label': '帳號', text: acc.username }),
+                _pveEl('td', { 'data-label': '密碼' }, pass, toggle),
+                _pveEl('td', { 'data-label': '關聯 VM', text: acc.vmid || '通用' }),
+                _pveEl('td', { class: 'w-muted', 'data-label': '描述', text: acc.description || '—' }),
                 _pveEl('td', { style: 'text-align: right;' },
-                    _pveEl('button', { type: 'button', class: 'btn btn-danger', style: 'padding: 4px 12px; font-size: 12px;', text: '刪除', onclick: () => deleteVMAccount(acc.id) })));
+                    _pveEl('button', { type: 'button', class: 'btn btn-danger btn-sm', text: '刪除', onclick: () => deleteVMAccount(acc.id) })));
             tbody.appendChild(tr);
         });
     } catch (e) {
         console.error("Failed to load VM accounts:", e);
+        note(axisState('error', '讀不到帳號清單', '', { retry: loadVMAccounts }));
     }
 }
 

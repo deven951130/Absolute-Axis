@@ -63,7 +63,7 @@
                 <button id="mv-edit-desc-btn" type="button" class="w-more" style="display:none;" onclick="window.toggleEditDesc(true)">編輯</button></p>
             <div id="mv-desc-display" class="mv-desc-text">載入中…</div>
             <div id="mv-desc-edit-area" class="mv-desc-edit" style="display:none;">
-                <textarea id="mv-desc-textarea" class="t-input" rows="6"></textarea>
+                <textarea id="mv-desc-textarea" aria-label="模組包說明" class="t-input" rows="6"></textarea>
                 <div class="mv-desc-actions">
                     <button type="button" class="btn btn-outline btn-sm" onclick="window.toggleEditDesc(false)">取消</button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="window.saveDesc()">儲存</button>
@@ -95,7 +95,7 @@
             <h3 class="card-h">模組包函式庫</h3>
             <span class="w-muted mv-hint">切換部署時會先保存目前的世界存檔，並自動重啟伺服器。</span>
         </div>
-        <div id="mv-pack-list" class="ios-list"><div class="ios-row static"><span class="ios-label ios-muted">載入中…</span></div></div>
+        <div id="mv-pack-list" class="ios-list"><span class="sr-only">載入中</span><div class="ios-row static"><i class="skel w50"></i></div><div class="ios-row static"><i class="skel w50"></i></div></div>
     </section>
 
     <!-- 指令控制台（管理員） -->
@@ -110,7 +110,7 @@
             </div>
             <div class="mv-cmd-row">
                 <span class="mv-prompt">&gt;</span>
-                <input type="text" id="mv-cmd-input" autocomplete="off" spellcheck="false" placeholder="例如：say 大家好 / time set day / kick 玩家名稱"
+                <input type="text" id="mv-cmd-input" aria-label="Minecraft 指令" autocomplete="off" spellcheck="false" placeholder="例如：say 大家好 / time set day / kick 玩家名稱"
                     onkeypress="if(event.key==='Enter') sendMCCommand()">
                 <button type="button" class="btn btn-primary btn-sm" onclick="sendMCCommand()">送出</button>
             </div>

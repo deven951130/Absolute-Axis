@@ -1,13 +1,12 @@
 <!-- Absolute Axis - User Popover Overlay Module -->
-<div id="user-popover" class="user-popover">
-    <div style="display:flex; flex-direction:column; align-items:center; border-bottom:1px solid var(--border-color); padding-bottom:15px; margin-bottom:12px;">
-        <img id="pop-avatar" src="" style="width:55px; height:55px; border-radius:50%; border:2px solid var(--accent-color); margin-bottom:10px; background:var(--bg-color);">
-        <b id="pop-name" style="font-size:1rem; color:var(--text-main);">-- User --</b>
-        <small id="pop-role" style="color:var(--accent-color); font-weight:800; text-transform:uppercase; margin-top:4px;">-- Role --</small>
+<div id="user-popover" class="user-popover" role="group" aria-label="帳號選單">
+    <div class="pop-who">
+        <img id="pop-avatar" src="" alt="">
+        <div><b id="pop-name">—</b><small id="pop-role">—</small></div>
     </div>
-    <div style="display:flex; flex-direction:column; gap:5px;">
-        <button class="btn btn-outline" style="width:100%; font-size:0.8rem; padding:8px;" onclick="openProfileEdit(); toggleAxisPopover()">👤 個人檔案</button>
-        <button class="btn btn-outline" style="width:100%; font-size:0.8rem; padding:8px;" onclick="switchView('settings'); toggleAxisPopover()">⚙️ 系統設定</button>
-        <button class="btn btn-danger" style="width:100%; font-size:0.8rem; padding:8px;" onclick="doLogout()">🚪 登出系統</button>
+    <div class="menu-btns">
+        <button type="button" onclick="openProfileEdit(); toggleAxisPopover()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0"></path></svg>個人檔案</button>
+        <button type="button" onclick="switchView('settings'); toggleAxisPopover()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"></path></svg>系統設定</button>
+        <button type="button" class="bad" onclick="doLogout()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"></path></svg>登出</button>
     </div>
 </div>

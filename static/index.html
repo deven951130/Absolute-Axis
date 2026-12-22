@@ -4,19 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark light">
-    <meta name="theme-color" content="#07080C">
+    <meta name="theme-color" content="#060817">
     <title>Absolute Axis 絕對軸心</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- 字體：Apple 裝置用系統字（SF／蘋方）；其他裝置用 Geist＋Noto Sans TC -->
-    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Sans+TC:wght@400;500;700&amp;display=swap" rel="stylesheet">
+    <!-- 字體：內文在 Apple 裝置用系統字（SF／蘋方），其他裝置用 Geist＋Noto Sans TC；標題用 Noto Serif TC（皆為 SIL OFL） -->
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;family=Noto+Sans+TC:wght@400;500;700&amp;family=Noto+Serif+TC:wght@600&amp;display=swap" rel="stylesheet">
     <!-- Core Styles -->
     <link rel="stylesheet" href="/static/css/index.css?v=AXIS_VER">
+    <link rel="stylesheet" href="/static/css/stage.css?v=AXIS_VER">
     <!-- Third-party scripts -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
+
+    <!-- 背景場景：夜空、極光與行星弧光（stage.css；顏色跟著 body[data-view] 轉場） -->
+    <div class="scene" aria-hidden="true"><div class="scene-aurora"></div><div class="scene-stars"></div><div class="scene-planet"></div></div>
 
     <!-- 登入驗證層 (核心組件) -->
     <div id="login-overlay" class="login-overlay" onclick="if(event.target === this) hideLoginOverlay()">
@@ -107,7 +111,7 @@
             </div>
             <div class="header-actions">
                 <button id="theme-toggle" class="round-btn" type="button" onclick="toggleTheme()" aria-label="切換亮／暗主題"></button>
-                <div id="avatar-btn" class="round-btn avatar-btn" onclick="toggleAxisPopover(event)" role="button" tabindex="0" aria-label="帳號選單">
+                <div id="avatar-btn" class="round-btn avatar-btn" onclick="toggleAxisPopover(event)" role="button" tabindex="0" aria-label="帳號選單" aria-haspopup="true">
                     <img id="top-avatar" src="" alt="">
                 </div>
             </div>
@@ -126,12 +130,14 @@
     </nav>
 
     <!-- Toast 通知容器 -->
-    <div id="toast-container"></div>
+    <div id="toast-container" role="status" aria-live="polite"></div>
  
     <!-- Project Logic Modules -->
     <script src="/static/js/api.js?v=AXIS_VER"></script>
     <script src="/static/js/login.js?v=AXIS_VER"></script>
     <script src="/static/js/dom.js?v=AXIS_VER"></script>
+    <script src="/static/vendor/motion/motion.js?v=AXIS_VER"></script>
+    <script src="/static/js/stage.js?v=AXIS_VER"></script>
     <script src="/static/js/ui.js?v=AXIS_VER"></script>
     <script src="/static/js/nas.js?v=AXIS_VER"></script>
     <script src="/static/js/nas-mgnt.js?v=AXIS_VER"></script>

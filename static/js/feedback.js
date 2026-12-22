@@ -10,16 +10,16 @@ function _fbDetail(data, fallback) {
 async function loadFeedbacks() {
     const container = document.getElementById('feedbacks-list-container');
     if (!container) return;
-    const note = (text) => container.replaceChildren(h('p', { class: 'w-muted post-empty', text }));
+    const failed = () => container.replaceChildren(axisState('error', '讀不到反饋紀錄', '', { retry: loadFeedbacks, boxed: true }));
     try {
         const res = await authFetch('/api/feedbacks');
         if (!res.ok) {
-            note('無法取得反饋紀錄');
+            failed();
             return;
         }
         const feedbacks = await res.json();
         if (!feedbacks.length) {
-            note('目前沒有任何反饋。');
+            container.replaceChildren(axisState('empty', '還沒有反饋', '遇到問題或有想法，用表單告訴我們。', { boxed: true }));
             return;
         }
         const isAdmin = localStorage.getItem('axis_role') === 'Administrator';
@@ -46,7 +46,7 @@ async function loadFeedbacks() {
         }));
     } catch (e) {
         console.error('Failed to load feedbacks:', e);
-        note('載入反饋時發生錯誤');
+        failed();
     }
 }
 
