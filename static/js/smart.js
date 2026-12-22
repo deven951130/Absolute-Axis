@@ -58,6 +58,13 @@ function _smartRenderStatus(data) {
     }
     if (noSource) return;
 
+    // 感測器離線或雲端查不到：不顯示數字（Blynk 會一直回最後一次的舊值）
+    if (data.sensors.status !== 'ok') {
+        _smartRenderError(data.sensors.status === 'offline' ? '感測器離線（ESP32 沒有連上 Blynk）' : '讀不到 Blynk 雲端');
+        axisStale(false);   // Axis 自己的資料是新的，不顯示「即時資料中斷」
+        return;
+    }
+
     axisStale(false);
     const temp = parseFloat(data.sensors.temp);
     const humid = parseFloat(data.sensors.humid);
@@ -73,25 +80,14 @@ function _smartRenderStatus(data) {
     if (humidEl) humidEl.textContent = `${humid.toFixed(1)} %`;
     if (updateEl) updateEl.textContent = new Date().toLocaleTimeString('zh-TW');
 
-    // 2. 判斷 API 異常顯示 (99.9 代表後端 API 回傳 Blynk 異常, 88.8 代表連線異常)
-    if (temp === 99.9 || temp === 88.8) {
-        if (blynkStatusEl) {
-            blynkStatusEl.textContent = temp === 99.9 ? '● Blynk 雲端 API 異常 (Blynk API Error)' : '● ESP32 聯網逾時 (Timeout)';
-            blynkStatusEl.style.color = 'var(--danger-color)';
-        }
-        if (blynkDotEl) {
-            blynkDotEl.style.background = 'var(--danger-color)';
-            blynkDotEl.style.boxShadow = '0 0 8px color-mix(in srgb, var(--danger-color) 70%, transparent)';
-        }
-    } else {
-        if (blynkStatusEl) {
-            blynkStatusEl.textContent = '● 連線正常 (CONNECTED)';
-            blynkStatusEl.style.color = 'var(--success-color)';
-        }
-        if (blynkDotEl) {
-            blynkDotEl.style.background = 'var(--success-color)';
-            blynkDotEl.style.boxShadow = '0 0 8px color-mix(in srgb, var(--success-color) 70%, transparent)';
-        }
+    // 2. 連線狀態
+    if (blynkStatusEl) {
+        blynkStatusEl.textContent = '● 連線正常 (CONNECTED)';
+        blynkStatusEl.style.color = 'var(--success-color)';
+    }
+    if (blynkDotEl) {
+        blynkDotEl.style.background = 'var(--success-color)';
+        blynkDotEl.style.boxShadow = '0 0 8px color-mix(in srgb, var(--success-color) 70%, transparent)';
     }
 
     // 3. 計算體感溫度 (Standard meteorological feels-like formula)
@@ -105,11 +101,7 @@ function _smartRenderStatus(data) {
     // 4. 環境舒適度評估與排風連動建議
     const comfortEl = document.getElementById('smart-comfort-status');
     if (comfortEl) {
-        if (temp === 99.9 || temp === 88.8) {
-            comfortEl.textContent = '無法評估';
-            comfortEl.style.background = 'var(--off-color)';
-            comfortEl.style.color = 'var(--text-main)';
-        } else if (temp > 28) {
+        if (temp > 28) {
             comfortEl.textContent = '環境偏熱';
             comfortEl.style.background = 'color-mix(in srgb, var(--danger-color) 15%, transparent)';
             comfortEl.style.color = 'var(--danger-color)';
@@ -140,6 +132,14 @@ function _smartRenderError(msg) {
 
     if (tempEl) tempEl.textContent = '--';
     if (humidEl) humidEl.textContent = '--';
+    const feelsEl = document.getElementById('smart-feels-temp');
+    const comfortEl = document.getElementById('smart-comfort-status');
+    if (feelsEl) feelsEl.textContent = '--';
+    if (comfortEl) {
+        comfortEl.textContent = '無法評估';
+        comfortEl.style.background = 'var(--off-color)';
+        comfortEl.style.color = 'var(--text-main)';
+    }
     if (blynkStatusEl) {
         blynkStatusEl.textContent = `● ${msg}`;
         blynkStatusEl.style.color = 'var(--danger-color)';

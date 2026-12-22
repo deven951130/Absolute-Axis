@@ -156,6 +156,25 @@ def test_dashboard_sensors_do_not_touch_the_port_while_paused(monkeypatch):
     assert got["online"] is True and got["paused"] is True
 
 
+def test_overview_right_after_pausing_does_not_wake_the_server(mc, monkeypatch):
+    """剛暫停時快取還是 running：總覽若用快取就會連遊戲埠，把伺服器叫醒。"""
+    container, data = mc
+    monkeypatch.setattr(system, "BLYNK_TOKEN", None)
+    monkeypatch.setattr(system.psutil, "sensors_temperatures", lambda: {}, raising=False)
+    assert minecraft.mc_power_state() == "running"           # 快取住 running
+    _pause(data)
+    monkeypatch.setattr(system.socket, "socket", container.no_port)
+    got = system.get_sensors(user=ADMIN)["minecraft"]
+    assert got["online"] is True and got["paused"] is True
+
+
+# ---------- 總覽的配置讀容器實際限制 ----------
+def test_overview_specs_come_from_the_container(mc, monkeypatch):
+    assert minecraft.mc_overview_specs() == {"ram": "12.0 GB", "cores": 8}
+    monkeypatch.setattr(minecraft, "_mc_container", lambda: (_ for _ in ()).throw(RuntimeError("no docker")))
+    assert minecraft.mc_overview_specs() == {"ram": "--", "cores": "--"}
+
+
 # ---------- 管理員主動操作時先叫醒 ----------
 def test_command_wakes_the_server_first(mc):
     container, data = mc

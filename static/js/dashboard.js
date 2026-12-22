@@ -161,8 +161,12 @@ async function pollSensors() {
 
             const temp = document.getElementById('sensor-temp');
             const humid = document.getElementById('sensor-humid');
-            if (temp) temp.innerText = d.sensors.temp + '°C';
-            if (humid) humid.innerText = d.sensors.humid + '%';
+            const note = document.getElementById('sensor-note');
+            // 感測器離線或雲端查不到時不顯示數字（Blynk 會一直回最後一次的舊值）
+            const known = d.sensors.temp !== null;
+            if (temp) temp.innerText = (known ? d.sensors.temp : '--') + '°C';
+            if (humid) humid.innerText = (known ? d.sensors.humid : '--') + '%';
+            if (note) note.textContent = known ? '室內環境' : d.sensors.status === 'offline' ? '室內感測器離線' : '讀不到室內感測器';
 
             if (d.minecraft) {
                 const mcStatus = document.getElementById('mc-status');

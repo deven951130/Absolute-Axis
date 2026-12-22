@@ -8,7 +8,7 @@ import socket
 import shutil
 import platform
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -17,7 +17,7 @@ from app.models import MessageRequest
 from app.utils import get_current_user_obj, log_event, get_dir_size, require_admin
 from app.config import SYS_ROOT, NAS_ROOT, BLYNK_TOKEN, BASE_PATH
 from app.database import get_db, AuditLog
-from app.routers.minecraft import MC_LXC_IP, MC_LXC_PORT, mc_paused
+from app.routers.minecraft import MC_LXC_IP, MC_LXC_PORT, mc_overview_specs, mc_paused
 
 router = APIRouter(tags=["system"])
 
@@ -226,6 +226,25 @@ def mask_ip(ip: str) -> str:
     return ip
 
 
+def _blynk_get(query: str) -> str:
+    r = requests.get(f"https://blynk.cloud/external/api/{query}", timeout=5)
+    if r.status_code != 200:
+        raise ValueError(f"HTTP {r.status_code}")
+    return r.text.strip('[]" \n\r\t')
+
+
+def read_blynk() -> dict:
+    """Blynk 的溫濕度。status：ok／offline（感測器沒連線，雲端留的是舊值，不回傳）／error（雲端查不到）。"""
+    try:
+        if _blynk_get(f"isHardwareConnected?token={BLYNK_TOKEN}").lower() != "true":
+            return {"temp": None, "humid": None, "status": "offline"}
+        return {"temp": float(_blynk_get(f"get?token={BLYNK_TOKEN}&v1")),
+                "humid": float(_blynk_get(f"get?token={BLYNK_TOKEN}&v2")), "status": "ok"}
+    except Exception as e:
+        print(f"Blynk Fetch Error: {type(e).__name__}")  # 例外訊息可能含帶 token 的網址，不印
+        return {"temp": None, "humid": None, "status": "error"}
+
+
 @router.get("/api/system/sensors")
 def get_sensors(user: dict = Depends(get_current_user_obj)):
     """中頻端點（每 30 秒）：溫濕度、Minecraft 狀態、Public IP"""
@@ -238,25 +257,11 @@ def get_sensors(user: dict = Depends(get_current_user_obj)):
     else:
         cpu_temp = 30 + (read_cpu_percent() * 0.4)
 
-    room_temp = round(cpu_temp, 1)
-    room_humid = 45
     if BLYNK_TOKEN:
-        try:
-            r1 = requests.get(f"https://blynk.cloud/external/api/get?token={BLYNK_TOKEN}&v1", timeout=5)
-            r2 = requests.get(f"https://blynk.cloud/external/api/get?token={BLYNK_TOKEN}&v2", timeout=5)
-            if r1.status_code == 200 and r2.status_code == 200:
-                t_str = r1.text.strip('[]" \n\r\t')
-                h_str = r2.text.strip('[]" \n\r\t')
-                if t_str and h_str:
-                    room_temp = float(t_str)
-                    room_humid = float(h_str)
-            else:
-                room_temp = 99.9
-                room_humid = 99
-        except Exception as e:
-            print(f"Blynk Fetch Error: {e}")
-            room_temp = 88.8
-            room_humid = 88
+        room = {**read_blynk(), "source": "blynk"}
+    else:
+        # source None＝沒有感測器（數字是用 CPU 溫度估的，前端不當成房間溫度顯示）
+        room = {"temp": round(cpu_temp, 1), "humid": 45, "status": None, "source": None}
 
     public_ip = "Unknown"
     try:
@@ -267,7 +272,7 @@ def get_sensors(user: dict = Depends(get_current_user_obj)):
         pass
 
     mc_online = False
-    mc_specs = {"ram": "16GB", "cores": 8}
+    mc_specs = mc_overview_specs()
     # 省電中（autopause）連遊戲埠會把伺服器叫醒 → 只看狀態，不連線
     mc_is_paused = mc_paused()
     if mc_is_paused:
@@ -285,8 +290,7 @@ def get_sensors(user: dict = Depends(get_current_user_obj)):
     display_ip = public_ip if is_admin else mask_ip(public_ip)
 
     return {
-        # source：溫濕度的來源；None＝沒有感測器（上面的數字是用 CPU 溫度估的，前端不當成房間溫度顯示）
-        "sensors": {"temp": room_temp, "humid": room_humid, "source": "blynk" if BLYNK_TOKEN else None},
+        "sensors": room,
         "minecraft": {
             "online": mc_online,
             "ip": display_ip,
@@ -792,7 +796,8 @@ def get_logs(user: dict = Depends(get_current_user_obj), db: Session = Depends(g
     is_admin = user.get("role") in ("admin", "Administrator")
 
     for log in reversed(logs):
-        ts = log.timestamp.strftime("%H:%M:%S")
+        # 資料庫存 UTC（沒帶時區）；顯示用伺服器所在時區（容器 TZ）
+        ts = log.timestamp.replace(tzinfo=timezone.utc).astimezone().strftime("%H:%M:%S")
         username = log.username
         action = log.action
 
