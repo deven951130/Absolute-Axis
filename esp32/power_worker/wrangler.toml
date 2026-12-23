@@ -23,3 +23,10 @@ custom_domain = true
 
 # DEVICE_TOKEN 不要寫在這裡，請用指令設定：
 #   npx wrangler secret put DEVICE_TOKEN
+
+# /api/* 在程式內驗證 Cloudflare Access JWT（auth.js），部署前要設定下面兩個值，沒設定時 /api/* 一律 403：
+#   ACCESS_TEAM_DOMAIN：Zero Trust 的團隊網域，例如 <team>.cloudflareaccess.com（不含 https://）
+#   ACCESS_AUD：Access 應用程式的 Application Audience (AUD) Tag
+# 這兩個不是密碼，但不寫進公開儲存庫，一樣用指令設定：
+#   npx wrangler secret put ACCESS_TEAM_DOMAIN
+#   npx wrangler secret put ACCESS_AUD

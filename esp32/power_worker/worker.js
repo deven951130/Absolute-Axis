@@ -2,13 +2,15 @@
 //
 // 路由：
 //   GET  /               控制網頁（由 Cloudflare Access 保護）
-//   GET  /api/status     目前狀態（由 Cloudflare Access 保護）
-//   POST /api/power?action=press|force   排入電源指令（由 Cloudflare Access 保護）
+//   GET  /api/status     目前狀態（Cloudflare Access 保護，程式內再驗 Cf-Access-Jwt-Assertion）
+//   POST /api/power?action=press|force   排入電源指令（同上）
 //   POST /device/sync    ESP32 定時回報狀態、取得指令（Bearer DEVICE_TOKEN，Access 需對此路徑 Bypass）
+//   所有 /api/* 都要通過 Access JWT 驗證、所有 /device/* 都要 DEVICE_TOKEN，驗證過才看路由（見 auth.js）
 //
 // 狀態與指令佇列存在 Durable Object (PowerState)，避免 KV 最終一致性造成延遲。
 
 import { DurableObject } from "cloudflare:workers";
+import { verifyAccessJwt, deviceAuthorized } from "./auth.js";
 
 const PENDING_TTL_MS = 60_000; // 超過 60 秒未被執行的指令自動作廢（防止 ESP32 重開機後誤按）
 const ONLINE_WINDOW_MS = 15_000;
@@ -148,11 +150,6 @@ export class PowerState extends DurableObject {
   }
 }
 
-function deviceAuthorized(request, env) {
-  const expected = `Bearer ${env.DEVICE_TOKEN}`;
-  return env.DEVICE_TOKEN && request.headers.get("authorization") === expected;
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -162,6 +159,18 @@ export default {
       return new Response(HTML, {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
       });
+    }
+
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+      const auth = await verifyAccessJwt(request, env);
+      if (!auth.ok) {
+        console.warn(`access jwt rejected: ${auth.reason}`);
+        return json({ error: "forbidden" }, 403);
+      }
+    }
+
+    if (url.pathname === "/device" || url.pathname.startsWith("/device/")) {
+      if (!(await deviceAuthorized(request, env))) return json({ error: "unauthorized" }, 401);
     }
 
     if (request.method === "GET" && url.pathname === "/api/status") {
@@ -178,7 +187,6 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/device/sync") {
-      if (!deviceAuthorized(request, env)) return json({ error: "unauthorized" }, 401);
       let report;
       try {
         report = await request.json();
