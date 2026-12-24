@@ -172,8 +172,20 @@ test("路由：/api/status 有效 JWT 正常（用全域 fetch 假 certs）", as
   }
 });
 
-test("路由：首頁不需驗證（只有靜態 HTML，沒有資料）", async () => {
-  const { env } = fakeEnv();
-  const r = await worker.fetch(new Request("https://power.example/"), env);
-  assert.equal(r.status, 200);
+test("路由：/api/power 擋掉其他網站送來的請求，本站正常", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = fakeFetch;
+  try {
+    const jwt = await sign(keyA, goodPayload());
+    const post = (origin) => new Request("https://power.example/api/power?action=press", {
+      method: "POST", headers: { "Cf-Access-Jwt-Assertion": jwt, origin } });
+    const { calls, env } = fakeEnv();
+    assert.equal((await worker.fetch(post("https://evil.example"), env)).status, 403);
+    assert.equal((await worker.fetch(post("null"), env)).status, 403);
+    assert.deepEqual(calls, []);
+    assert.equal((await worker.fetch(post("https://power.example"), env)).status, 200);
+    assert.deepEqual(calls, ["queue:press"]);
+  } finally {
+    globalThis.fetch = orig;
+  }
 });

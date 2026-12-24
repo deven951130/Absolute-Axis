@@ -6,6 +6,10 @@ compatibility_date = "2025-01-01"
 workers_dev = false
 preview_urls = false
 
+# 控制網頁（背景圖、樣式都放這裡，伺服器關機時也能顯示）；同一個網域，一樣受 Access 保護
+[assets]
+directory = "./public"
+
 # Durable Object 用來保存狀態與指令佇列
 [[durable_objects.bindings]]
 name = "POWER"
