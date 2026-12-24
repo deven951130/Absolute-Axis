@@ -10,7 +10,7 @@ window.axisGreeting = () => {
 };
 
 /** 依功能開放清單顯示選單；真正的權限在後端每支 API 檢查 */
-const AXIS_PAGES = { media: ['photos', 'videos', 'downloads'] };
+const AXIS_PAGES = { media: ['photos', 'videos', 'downloads'], vault: ['vault'], home: ['home_board'] };
 window.axisCan = (feature) => localStorage.getItem('axis_role') === 'Administrator' || JSON.parse(localStorage.getItem('axis-features') || '[]').includes(feature);
 window.axisShowPages = () => Object.entries(AXIS_PAGES).forEach(([page, features]) => { document.getElementById(`nav-${page}`).style.display = features.some(window.axisCan) ? 'block' : 'none'; });
 
