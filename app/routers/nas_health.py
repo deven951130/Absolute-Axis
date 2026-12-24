@@ -5,7 +5,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app import diskhealth, push, snapshots
+from app import diskhealth, push, snapshots, storage
 from app.features import require_feature, set_setting
 from app.utils import log_event, require_admin
 
@@ -118,18 +118,26 @@ def snapshot_delete(name: str, user: dict = Depends(require_admin)):
     return {"status": "ok"}
 
 
+def _owner(user: dict, space: str) -> str:
+    """自己的檔案，或有權限的共用資料夾。"""
+    if space and not space.startswith("u:@"):
+        raise HTTPException(status_code=400, detail="位置不正確")
+    return storage.resolve(user, "", space).owner
+
+
 @router.get("/snapshots/{name}/files")
-def snapshot_files(name: str, path: str = "", user: dict = Depends(require_feature("snapshots"))):
-    return _try(snapshots.listing, name, user["username"], path)
+def snapshot_files(name: str, path: str = "", space: str = "", user: dict = Depends(require_feature("snapshots"))):
+    return _try(snapshots.listing, name, _owner(user, space), path)
 
 
 class RestoreRequest(BaseModel):
     path: str = ""
+    space: str = ""
 
 
 @router.post("/snapshots/{name}/restore")
 def snapshot_restore(name: str, req: RestoreRequest, user: dict = Depends(require_feature("snapshots"))):
-    return {"folder": _try(snapshots.restore, user, name, req.path)}
+    return {"folder": _try(snapshots.restore, user, name, req.path, _owner(user, req.space))}
 
 
 # ---------- 推播 ----------

@@ -9,8 +9,8 @@ from sqlalchemy import text
 from app.config import BASE_PATH, ALLOWED_ORIGINS
 from app.database import engine, Base, ensure_columns
 from app.utils import init_db_user
-from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy, cloud, share_links, backup as backup_api, monitor as monitor_api, automation as automation_api, media, downloads, vault, ai_docs, home, nas_health
-from app import automation, backup, diskhealth, features, jobs, monitor, snapshots
+from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy, cloud, share_links, backup as backup_api, monitor as monitor_api, automation as automation_api, media, downloads, vault, ai_docs, home, nas_health, shared_folders, webdav
+from app import automation, backup, diskhealth, features, fileindex, jobs, monitor, snapshots
 
 # 不對外提供 API 文件頁與 openapi.json（安全性修正：不公開完整 API 清單）
 app = FastAPI(title="Absolute Axis Server", docs_url=None, redoc_url=None, openapi_url=None)
@@ -90,6 +90,8 @@ downloads.recover_interrupted()
 monitor.LISTENERS.append(automation.on_alert)
 jobs.every(60, "monitor", monitor.tick)
 jobs.every(3600, "disk-health", diskhealth.sample, delay=40)
+jobs.every(1800, "file-index", fileindex.rebuild_all, delay=90)
+automation.register_action("reindex", "重建檔名索引", fileindex.rebuild_all)
 jobs.every(20, "automation", automation.tick)
 jobs.start()
 
@@ -133,6 +135,8 @@ app.include_router(vault.router)
 app.include_router(ai_docs.router)
 app.include_router(home.router)
 app.include_router(nas_health.router)
+app.include_router(shared_folders.router)
+app.include_router(webdav.router)
 
 
 # ----------------- 靜態與首頁路由 -----------------

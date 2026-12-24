@@ -145,3 +145,8 @@ audio.vd-player { background: none; }
 .pl-disk small { display: block; color: var(--text-muted); }
 .sn-dir { padding: 0; border: 0; background: none; color: var(--accent-color); font: inherit; font-weight: 600; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 #nas-overview[hidden] { display: none !important; }
+.files-groups { display: contents; }
+.qt-use { display: block; min-width: 150px; }
+.qt-use .progress-bar, .qt-use .progress-fill { display: block; }
+.qt-use .progress-bar { margin-top: 6px; }
+@media (max-width: 768px) { .suite .cd-item:has(> .sx-acts) { flex-wrap: wrap; } .suite .cd-item:has(> .sx-acts) > div:first-child { flex: 1 1 100%; } }
