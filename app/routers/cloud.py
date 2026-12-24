@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from app import storage, utils
+from app import storage, utils, writeguard
 from app.database import (FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, UploadSession, User)
 from app.features import set_setting
 from app.timefmt import local_iso
@@ -111,6 +111,7 @@ def rename(req: RenameRequest, user: dict = Depends(get_current_user_obj)):
     storage.move_records(loc.root, loc.rel, loc.root, new_rel)
     loc.rel = new_rel
     storage.record(user, loc, "rename", f"原名：{old}")
+    writeguard.note(user["username"], writeguard.odd_rename(old, name))
     return {"status": "ok", "path": new_rel}
 
 
@@ -212,6 +213,8 @@ def batch_restore(req: Paths, user: dict = Depends(get_current_user_obj)):
 
 @router.post("/trash/purge")
 def batch_purge(req: Paths, user: dict = Depends(get_current_user_obj)):
+    writeguard.check(user["username"])
+
     def one(n):
         _trash_path(user, n)
         storage.purge(user["username"], n)

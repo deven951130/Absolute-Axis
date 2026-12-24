@@ -10,6 +10,7 @@ class MessageRequest(BaseModel):
 class LoginRequest(BaseModel): 
     username: str
     password: str
+    otp: str = ""
 
 class DockerControlRequest(BaseModel): 
     container_id: str

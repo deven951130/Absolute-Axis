@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.timefmt import local_iso
 from app.models import ItemRequest, ShareRequest, ToggleRequest
-from app import storage
+from app import storage, writeguard
 from app.utils import get_current_user_obj, safe_path, get_dir_size, log_event
 from app.config import ALGORITHM, JWT_SECRET, NAS_ROOT
 from app.database import get_db, User, FileStar, FileShare
@@ -317,6 +317,7 @@ def stream_file(t: str, dl: int = 0, db: Session = Depends(get_db)):
 def delete_nas(req: ToggleRequest, user: dict = Depends(get_current_user_obj)):
     u = user["username"]
     trash_path = _trash_item(u, req.path)
+    writeguard.check(u)
     if os.path.exists(trash_path):
         storage.purge(u, os.path.basename(trash_path))
     else:

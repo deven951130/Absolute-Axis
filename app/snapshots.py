@@ -11,7 +11,7 @@ import threading
 import time
 from datetime import datetime
 
-from app import automation, backup, storage, utils
+from app import automation, backup, storage, utils, writeguard
 from app.features import get_setting
 
 NAME = re.compile(r"^\d{8}-\d{6}$")
@@ -105,6 +105,8 @@ def create(_param=None) -> str:
 
 
 def prune(keep: int):
+    if writeguard.locks():       # 勒索鎖啟動時保留所有快照
+        return
     for n in names()[max(1, keep):]:
         remove(n)
 

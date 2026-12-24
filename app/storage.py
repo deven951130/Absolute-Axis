@@ -17,9 +17,9 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 
-from app import fileindex, shared, utils
+from app import fileindex, shared, utils, writeguard
 from app.fileindex import touch
-from app.database import (Album, AlbumItem, AppPassword, Download, FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, HomeItem, SharedAccess, User, VaultBlob, WatchProgress)
+from app.database import (Album, AlbumItem, AppPassword, Download, FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, HomeItem, SharedAccess, TwoFactor, User, VaultBlob, WatchProgress)
 from app.features import get_setting
 
 KINDS = {
@@ -111,7 +111,8 @@ def resolve(user: dict, path: str = "", space: str = "", need: str = "view", exi
 
 
 def guard_write(user: dict, loc: Loc) -> None:
-    """寫入前的檢查點。"""
+    """寫入前的檢查點：被勒索鎖鎖住的帳號不能寫。"""
+    writeguard.check(user["username"])
     touch(loc.owner)
 
 
@@ -243,6 +244,7 @@ def trash(user: dict, loc: Loc) -> str:
     finally:
         db.close()
     record(user, loc, "trash")
+    writeguard.note(user["username"])
     return stored
 
 
@@ -300,7 +302,7 @@ def retention() -> dict:
 def purge_expired(owner: str) -> int:
     """清掉超過保留天數的項目。沒有刪除時間的舊項目不動。"""
     days = retention()["trash_days"]
-    if days <= 0:
+    if days <= 0 or writeguard.locks():        # 有人被鎖時先不清，可能要靠它救檔案
         return 0
     limit = datetime.utcnow() - timedelta(days=days)
     old = [s for s, t in trash_meta(owner).items() if t.deleted_at and t.deleted_at < limit]
@@ -351,6 +353,7 @@ def place(user: dict, tmp: str, loc: Loc, conflict: str) -> Loc:
             _remove_quiet(tmp)
             return loc
         if conflict == "replace" and os.path.isfile(loc.abs):
+            writeguard.note(user["username"], writeguard.broken(loc.abs, tmp, loc.abs))
             keep_version(user, loc)
         else:
             folder = os.path.dirname(loc.abs)
@@ -364,12 +367,13 @@ def place(user: dict, tmp: str, loc: Loc, conflict: str) -> Loc:
 # ----------------- 帳號改名、刪除 -----------------
 def rename_owner(old: str, new: str) -> None:
     fileindex.forget(old)
+    writeguard.rename_user(old, new)
     db = SessionLocal()
     try:
         r_old, r_new = f"u:{old}", f"u:{new}"
         for model, col in ((FileStar, "username"), (FileShare, "owner"), (FileShare, "target"), (TrashItem, "owner"), (ShareLink, "created_by"), (FileActivity, "username"),
                            (Album, "username"), (AlbumItem, "username"), (WatchProgress, "username"), (Download, "username"),
-                           (VaultBlob, "username"), (HomeItem, "username"), (SharedAccess, "username"), (AppPassword, "username")):
+                           (VaultBlob, "username"), (HomeItem, "username"), (SharedAccess, "username"), (AppPassword, "username"), (TwoFactor, "username")):
             db.query(model).filter(getattr(model, col) == old).update({col: new})
         for model in (ShareLink, FileActivity, TrashItem, FileVersion):
             db.query(model).filter(model.root == r_old).update({"root": r_new})
@@ -384,6 +388,7 @@ def rename_owner(old: str, new: str) -> None:
 def delete_owner(name: str) -> None:
     """刪除帳號後清掉紀錄與舊版本，同名的新帳號不會繼承任何權限或檔案。"""
     fileindex.forget(name)
+    writeguard.rename_user(name)
     db = SessionLocal()
     try:
         root = f"u:{name}"
@@ -393,7 +398,7 @@ def delete_owner(name: str) -> None:
         db.query(ShareLink).filter((ShareLink.root == root) | (ShareLink.created_by == name)).delete()
         db.query(TrashItem).filter(TrashItem.owner == name).delete()
         db.query(FileActivity).filter(FileActivity.root == root).delete()
-        for model in (Album, AlbumItem, WatchProgress, Download, VaultBlob, SharedAccess, AppPassword):
+        for model in (Album, AlbumItem, WatchProgress, Download, VaultBlob, SharedAccess, AppPassword, TwoFactor):
             db.query(model).filter(model.username == name).delete()
         db.commit()
     finally:

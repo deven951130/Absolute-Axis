@@ -92,6 +92,11 @@
                     </button>
                 </div>
 
+                <div class="login-field" id="login-otp-field" hidden>
+                    <input type="text" id="login-otp" name="otp" placeholder=" " autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="40" aria-describedby="auth-msg">
+                    <label for="login-otp">驗證碼（6 位數或復原碼）</label>
+                </div>
+
                 <div id="auth-msg" class="login-msg" role="alert" hidden></div>
                 <button type="submit" id="auth-action-btn" class="btn btn-primary"><span class="login-spin" aria-hidden="true"></span><span id="auth-action-label">登入</span></button>
                 <button type="button" id="auth-forgot" class="login-forgot">忘記密碼？</button>
@@ -211,6 +216,7 @@
     <script src="/static/js/ai-docs.js?v=AXIS_VER"></script>
     <script src="/static/js/nas-health.js?v=AXIS_VER"></script>
     <script src="/static/js/nas-share.js?v=AXIS_VER"></script>
+    <script src="/static/js/security.js?v=AXIS_VER"></script>
     <script src="/static/js/nas-mgnt.js?v=AXIS_VER"></script>
     <script src="/static/js/docker.js?v=AXIS_VER"></script>
     <script src="/static/js/proxmox.js?v=AXIS_VER"></script>

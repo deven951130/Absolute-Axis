@@ -150,3 +150,5 @@ audio.vd-player { background: none; }
 .qt-use .progress-bar, .qt-use .progress-fill { display: block; }
 .qt-use .progress-bar { margin-top: 6px; }
 @media (max-width: 768px) { .suite .cd-item:has(> .sx-acts) { flex-wrap: wrap; } .suite .cd-item:has(> .sx-acts) > div:first-child { flex: 1 1 100%; } }
+.ts-qr { display: block; width: 220px; height: 220px; margin: 0 auto; border-radius: 12px; image-rendering: pixelated; }
+.ts-key { overflow-wrap: anywhere; user-select: all; }
