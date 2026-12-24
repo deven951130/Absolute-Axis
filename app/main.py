@@ -9,8 +9,8 @@ from sqlalchemy import text
 from app.config import BASE_PATH, ALLOWED_ORIGINS
 from app.database import engine, Base, ensure_columns
 from app.utils import init_db_user
-from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy, cloud, share_links
-from app import features
+from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy, cloud, share_links, backup as backup_api, monitor as monitor_api, automation as automation_api
+from app import automation, backup, features, jobs, monitor
 
 # 不對外提供 API 文件頁與 openapi.json（安全性修正：不公開完整 API 清單）
 app = FastAPI(title="Absolute Axis Server", docs_url=None, redoc_url=None, openapi_url=None)
@@ -84,6 +84,13 @@ if minecraft.MC_CONTAINER:
 
 
 
+# 背景排程：監控取樣、自動化規則（AXIS_SCHEDULER=0 關閉）
+backup.recover_interrupted()
+monitor.LISTENERS.append(automation.on_alert)
+jobs.every(60, "monitor", monitor.tick)
+jobs.every(20, "automation", automation.tick)
+jobs.start()
+
 # CORS - 讀取環境變數 ALLOWED_ORIGINS，預設值為 * 向下相容
 # 需要跨來源時在 .env 設定 ALLOWED_ORIGINS=https://你的網域（多個用逗號分隔）
 app.add_middleware(
@@ -115,6 +122,9 @@ app.include_router(deploy.router)
 app.include_router(features.router)
 app.include_router(cloud.router)
 app.include_router(share_links.router)
+app.include_router(backup_api.router)
+app.include_router(monitor_api.router)
+app.include_router(automation_api.router)
 
 
 # ----------------- 靜態與首頁路由 -----------------
@@ -140,6 +150,7 @@ import time as _time
 @app.get("/code-share")
 @app.get("/feedback-hub")
 @app.get("/goals")
+@app.get("/ops")
 def home():
     index_path = os.path.join(BASE_PATH, "static", "index.html")
     if os.path.exists(index_path):
