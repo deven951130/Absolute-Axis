@@ -170,3 +170,16 @@ const OpsBell = {
 window.OpsBell = OpsBell;
 OpsBell.poll();
 setInterval(() => OpsBell.poll(), 60000);
+
+// ---------- 功能開放 ----------
+Suite.add('ops', { key: 'access', label: '功能開放', async load() {
+    const d = await cloudApi('/api/features');
+    return [sxCard('誰可以使用', null, h('p', { class: 'w-muted', text: '新功能預設只有管理員能用。會員只看得到自己的檔案與資料。' }),
+        ...d.features.map((f) => {
+            const s = cxSelect([['admin', '只有管理員'], ['member', '所有會員']], f.access);
+            s.disabled = f.locked;
+            s.setAttribute('aria-label', `${f.label}開放對象`);
+            s.onchange = () => { s.blur(); Suite.act(() => cloudApi(`/api/features/${f.key}`, { access: s.value }), '已儲存'); };
+            return h('div', { class: 'sx-line' }, h('span', {}, f.label, f.locked ? h('small', { text: '會影響整台主機，固定只限管理員' }) : null), h('span', { class: 'sx-acts' }, s));
+        }))];
+} });

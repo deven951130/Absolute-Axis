@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from fastapi import HTTPException
 
 from app import utils
-from app.database import (FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, User)
+from app.database import (Album, AlbumItem, Download, FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, User, WatchProgress)
 from app.features import get_setting
 
 KINDS = {
@@ -183,6 +183,8 @@ def move_records(root: str, old: str, new_root: str, new: str) -> None:
             fix(db.query(FileStar).filter(FileStar.username == owner).all(), lambda r: None)
             fix(db.query(FileShare).filter(FileShare.owner == owner).all(), lambda r: None)
             fix(db.query(ShareLink).filter(ShareLink.root == root).all(), lambda r: None)
+            for model in (AlbumItem, WatchProgress):
+                fix(db.query(model).filter(model.username == owner).all(), lambda r: None)
         else:  # 換了擁有者：原本的共用與連結不能跟著開放別人的空間
             _drop_access(db, root, old)
         db.commit()
@@ -353,7 +355,8 @@ def rename_owner(old: str, new: str) -> None:
     db = SessionLocal()
     try:
         r_old, r_new = f"u:{old}", f"u:{new}"
-        for model, col in ((FileStar, "username"), (FileShare, "owner"), (FileShare, "target"), (TrashItem, "owner"), (ShareLink, "created_by"), (FileActivity, "username")):
+        for model, col in ((FileStar, "username"), (FileShare, "owner"), (FileShare, "target"), (TrashItem, "owner"), (ShareLink, "created_by"), (FileActivity, "username"),
+                           (Album, "username"), (AlbumItem, "username"), (WatchProgress, "username"), (Download, "username")):
             db.query(model).filter(getattr(model, col) == old).update({col: new})
         for model in (ShareLink, FileActivity, TrashItem, FileVersion):
             db.query(model).filter(model.root == r_old).update({"root": r_new})
@@ -376,6 +379,8 @@ def delete_owner(name: str) -> None:
         db.query(ShareLink).filter((ShareLink.root == root) | (ShareLink.created_by == name)).delete()
         db.query(TrashItem).filter(TrashItem.owner == name).delete()
         db.query(FileActivity).filter(FileActivity.root == root).delete()
+        for model in (Album, AlbumItem, WatchProgress, Download):
+            db.query(model).filter(model.username == name).delete()
         db.commit()
     finally:
         db.close()

@@ -9,6 +9,11 @@ window.axisGreeting = () => {
     return user ? `${word}，${user}` : word;
 };
 
+/** 依功能開放清單顯示選單；真正的權限在後端每支 API 檢查 */
+const AXIS_PAGES = { media: ['photos', 'videos', 'downloads'] };
+window.axisCan = (feature) => localStorage.getItem('axis_role') === 'Administrator' || JSON.parse(localStorage.getItem('axis-features') || '[]').includes(feature);
+window.axisShowPages = () => Object.entries(AXIS_PAGES).forEach(([page, features]) => { document.getElementById(`nav-${page}`).style.display = features.some(window.axisCan) ? 'block' : 'none'; });
+
 /** 頭像：載到才顯示，載不到就留著名字的第一個字 */
 window.axisAvatar = () => {
     const user = localStorage.getItem('axis_user') || '';
@@ -32,6 +37,7 @@ window.axisAvatar = () => {
     document.getElementById('today-date').textContent = now.toLocaleDateString('zh-TW', { month: 'long', day: 'numeric', weekday: 'long' });
     if (!localStorage.getItem('axis_token')) return;
     window.axisAvatar();
+    window.axisShowPages();
     if (localStorage.getItem('axis_role') === 'Administrator') {
         ['nav-admin', 'nav-goals', 'nav-ai', 'nav-ops'].forEach((id) => { document.getElementById(id).style.display = 'block'; });
     }

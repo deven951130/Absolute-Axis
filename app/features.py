@@ -16,6 +16,9 @@ router = APIRouter(prefix="/api/features", tags=["features"])
 # key → (名稱, 永遠只限管理員)
 FEATURES = {
     "share_links": ("私有雲分享連結", False),
+    "photos": ("相簿", False),
+    "videos": ("影音庫", False),
+    "downloads": ("下載中心", True),
 }
 
 
