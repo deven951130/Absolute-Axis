@@ -132,3 +132,16 @@ audio.vd-player { background: none; }
 .hb-item p { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .hb-item small { display: block; font-size: 13px; color: var(--text-muted); }
 #view-home:fullscreen { background: var(--bg-color, #0B1626); padding: 28px; overflow: auto; }
+
+/* NAS 分頁 */
+#view-nas-mgnt > .suite:not(:empty) { margin-bottom: 18px; }
+#view-nas-mgnt .suite-body:empty { display: none; }
+.dk-facts { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.dk-facts small { display: block; color: var(--text-muted); font-size: 13px; }
+.dk-facts b { font-size: 18px; }
+.pl-disk { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
+.pl-disk:has(input:disabled) { opacity: 0.55; cursor: default; }
+.pl-disk input { width: 20px; height: 20px; flex: none; accent-color: var(--accent-color); }
+.pl-disk small { display: block; color: var(--text-muted); }
+.sn-dir { padding: 0; border: 0; background: none; color: var(--accent-color); font: inherit; font-weight: 600; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+#nas-overview[hidden] { display: none !important; }
