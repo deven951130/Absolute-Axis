@@ -1,7 +1,7 @@
 // Absolute Axis - 伺服器電源控制 Cloudflare Worker
 //
 // 路由：
-//   GET  /               控制網頁（由 Cloudflare Access 保護）
+//   GET  /               控制網頁：public/ 靜態檔，由 Workers Static Assets 直接回應，不經過這支程式（Cloudflare Access 保護）
 //   GET  /api/status     目前狀態（Cloudflare Access 保護，程式內再驗 Cf-Access-Jwt-Assertion）
 //   POST /api/power?action=press|force   排入電源指令（同上）
 //   POST /device/sync    ESP32 定時回報狀態、取得指令（Bearer DEVICE_TOKEN，Access 需對此路徑 Bypass）
@@ -14,60 +14,6 @@ import { verifyAccessJwt, deviceAuthorized } from "./auth.js";
 
 const PENDING_TTL_MS = 60_000; // 超過 60 秒未被執行的指令自動作廢（防止 ESP32 重開機後誤按）
 const ONLINE_WINDOW_MS = 15_000;
-
-const HTML = `<!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Absolute Axis 電源控制</title>
-<style>
-body{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;margin:0;display:flex;justify-content:center}
-.card{max-width:420px;width:100%;margin:32px 16px;background:#161b22;border:1px solid #30363d;border-radius:12px;padding:24px}
-h1{font-size:20px;margin:0 0 16px}
-.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #21262d}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:#8b949e}
-.on{background:#2ecc71;box-shadow:0 0 8px #2ecc71}.off{background:#da3633}
-button{width:100%;padding:14px;margin-top:14px;font-size:16px;border:0;border-radius:8px;cursor:pointer;color:#fff}
-#press{background:#238636}#force{background:#da3633}button:disabled{opacity:.5;cursor:wait}
-#msg{margin-top:12px;font-size:14px;color:#8b949e;min-height:1em}
-</style></head><body><div class="card">
-<h1>⚡ Absolute Axis 伺服器電源</h1>
-<div class="row"><span>ESP32 狀態</span><span id="online">--</span></div>
-<div class="row"><span>主機狀態</span><span><span id="dot" class="dot"></span><span id="pc">--</span></span></div>
-<div class="row"><span>溫度</span><span id="t">--</span></div>
-<div class="row"><span>濕度</span><span id="h">--</span></div>
-<div class="row"><span>WiFi 訊號</span><span id="rssi">--</span></div>
-<div class="row"><span>最後指令</span><span id="last">--</span></div>
-<button id="press" onclick="act('press','確定要按下電源鍵（開機 / 正常關機）？')">電源鍵（短按）</button>
-<button id="force" onclick="act('force','確定要強制關機？未存檔資料會遺失！')">強制關機（長按 5 秒）</button>
-<div id="msg"></div>
-</div><script>
-function fmt(v,suffix){return v===null||v===undefined?'--':v+suffix;}
-async function refresh(){
-  try{
-    const r=await fetch('/api/status',{cache:'no-store'});
-    const d=await r.json();
-    document.getElementById('online').textContent=d.device_online?'在線（'+d.last_seen_s_ago+' 秒前）':'離線';
-    const pc=document.getElementById('pc'),dot=document.getElementById('dot');
-    if(d.pc_on===null){pc.textContent='未接偵測';dot.className='dot';}
-    else{pc.textContent=d.pc_on?'運行中':'已關機';dot.className='dot '+(d.pc_on?'on':'off');}
-    document.getElementById('t').textContent=d.temp===null?'--':d.temp.toFixed(1)+' °C';
-    document.getElementById('h').textContent=d.humid===null?'--':d.humid.toFixed(0)+' %';
-    document.getElementById('rssi').textContent=fmt(d.rssi,' dBm');
-    document.getElementById('last').textContent=d.last_action?d.last_action+'（'+d.last_action_ago_s+' 秒前）':'--';
-    ['press','force'].forEach(function(id){document.getElementById(id).disabled=d.pending;});
-  }catch(e){document.getElementById('msg').textContent='無法取得狀態';}
-}
-async function act(a,q){
-  if(!confirm(q))return;
-  const r=await fetch('/api/power?action='+a,{method:'POST'});
-  const msg=document.getElementById('msg');
-  if(r.ok)msg.textContent='已排入指令，ESP32 約 2~3 秒內執行';
-  else if(r.status===409)msg.textContent='上一個指令還在處理中';
-  else msg.textContent='失敗 ('+r.status+')';
-  refresh();
-}
-refresh();setInterval(refresh,2000);
-</script></body></html>`;
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), {
@@ -155,12 +101,6 @@ export default {
     const url = new URL(request.url);
     const stub = env.POWER.get(env.POWER.idFromName("main"));
 
-    if (request.method === "GET" && url.pathname === "/") {
-      return new Response(HTML, {
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
-      });
-    }
-
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       const auth = await verifyAccessJwt(request, env);
       if (!auth.ok) {
@@ -178,6 +118,9 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/api/power") {
+      // 其他網站不能借用已登入的瀏覽器按電源鍵（worker-channel.md §3）
+      const origin = request.headers.get("origin");
+      if (origin !== null && origin !== url.origin) return json({ error: "bad origin" }, 403);
       const action = url.searchParams.get("action");
       if (action !== "press" && action !== "force") {
         return json({ error: "action must be press or force" }, 400);

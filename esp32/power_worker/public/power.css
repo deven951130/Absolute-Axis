@@ -1,0 +1,135 @@
+/* 電源站樣式。色票複製自 static/css/axis-theme.css（主站關機時也要能用，所以不能連過去）；
+   主站改色時，請把下面「色票」整段一起更新。規格：DeviceHub docs/spec/worker-channel.md §11 */
+
+/* ---------- 色票 ---------- */
+:root, [data-theme="night"] {
+    --axis-mint: #7fe3c0; --axis-teal: #1f7a6d; --axis-sakura: #f4b8d0; --axis-scarf: #f2b63c;
+    --axis-bg: #0b1e3a;
+    --axis-bg-image: url("/assets/axis-bg-night.webp");
+    --axis-bg-image-mobile: url("/assets/axis-bg-night-mobile.webp");
+    /* 圖還沒載到時先看到的：同一張圖縮成 32px 的模糊版，底下再墊漸層 */
+    --axis-bg-lqip: url("data:image/webp;base64,UklGRtIAAABXRUJQVlA4IMYAAABwBQCdASogABIAPu1iqE2ppaOiMAgBMB2JQBge6/h5WzWpU2WpYQ3VC8zEHDUWkcNCyg2AAP6BVVEMW+GnHwEcM267EHMi0HVyr0j9F4/TPILJ8z5Wtf0/PTasOVKrGoOXt/hLLCLiYrsQXjd7ADL5S+6q/jU3AkYpPSEEAK2rcdEI6mV8t+Yijg3fXtNy81jU0qWHRlNNfK0WIjmfOOKsClKb04F9Eg9iMFKQ2IDPPwut0ly5sp5HnF98tObDfwZ4WnOCRgA=");
+    --axis-bg-lqip-mobile: url("data:image/webp;base64,UklGRvIAAABXRUJQVlA4IOYAAADQBQCdASoSACAAPu1iqU2ppaOiMAgBMB2JZACdEf/ngB3Qr0NI7Sw6qSjybyle36av6QCRsEaAAP7sQlgKSOtdEE96DVqGdWFug9C/Y1zpzJsJOm3VvIIti0eJk2NBBWyaEkwZ+V3oIInMMT4i9sQfo9S4XjdqHg08gvRHb9+za3idla7WzY5kwfzpcR5hkRUaypGjp4ffvwX+MJZRWFx2ju1HniZmQ3uC+vq2HAkGNewif8hg8Ry2sc9hphXoC9IKDHYS5IliIgS+5BvYUoI0GkFcvvQzZhakFKUF4iM29S67UbigAA==");
+    --axis-bg-base: linear-gradient(180deg, #16203F 0%, #24365F 38%, #3A4660 62%, #2C3044 100%);
+    --axis-veil: linear-gradient(180deg, rgba(8, 18, 40, 0.84), rgba(8, 20, 40, 0.7) 34%, rgba(7, 16, 32, 0.74));
+    --axis-veil-mobile: linear-gradient(180deg, rgba(8, 18, 40, 0.86), rgba(8, 20, 40, 0.76));
+    --axis-panel: rgba(12, 29, 54, 0.78);
+    --axis-panel-solid: #12283F;
+    --axis-glass: linear-gradient(160deg, rgba(14, 34, 60, 0.5), rgba(10, 26, 48, 0.6));  /* 登入卡 */
+    --axis-panel-side: rgba(11, 27, 50, 0.72);
+    --axis-panel-border: rgba(190, 232, 222, 0.18);
+    --axis-panel-blur: blur(16px) saturate(130%);
+    --axis-text: #F3FBF8;
+    --axis-text-muted: rgba(220, 238, 236, 0.8);
+    --axis-accent: var(--axis-mint);
+    --axis-on-accent: #06281F;
+    --axis-accent-2: var(--axis-sakura);
+    --axis-highlight: var(--axis-scarf);
+}
+[data-theme="day"] {
+    --axis-bg: #F6EBDD;
+    --axis-bg-image: url("/assets/axis-bg-day.webp");
+    --axis-bg-image-mobile: url("/assets/axis-bg-day-mobile.webp");
+    --axis-bg-lqip: url("data:image/webp;base64,UklGRuYAAABXRUJQVlA4INoAAADQBQCdASogABIAPu1gqE2ppaOiMAgBMB2JZACdMtFpAB4CvP0pm8NdqYx11wpXC5g/hgxJa5ogAPzL5qA9dJM8BG7y+8jH0D2gRSbmTvgK3OAlB4jkI96jwkkDCzHrNKNtmbkAsrIydMy4ei3dhiiaQC6YK3yfy/CtnptMMLbhtCaqX2QSgDH6+kvWUT31uAX6SS9ohdzm43JIuUxRrGITLWIDsDV91Z6tVtmGlyitoO11Y3bBFFZGWzAlXktnw3Tw8MNsq+E9GN8COZv+NuGI5UTJcOZyG/IAAA==");
+    --axis-bg-lqip-mobile: url("data:image/webp;base64,UklGRugAAABXRUJQVlA4INwAAADwBQCdASoSACAAPu1gqE2ppaOiMAgBMB2JZACdMzNP/sex/wGJiqVEftQWypwtz/rrjGQcLP/8AAD94xCbbXbPRqpVc0tmFrSBrB2AIn7SFBOWg1hZD2SKlxIXf6nh7dYcQG2/ljozDr5WXv384Mhma9jf21ZZ6nfbeRK4/922XVUH86ZekaCnPBtN7IN0Sg6w/FRhcYWaYLRVAYQjX9Z4HxruvGc7Gm/j+XzT4fmoEqlCIsH/Iofjv54Q121nN4skcku7LKVpz0KUIWIedDqggLxI6VbIN/AnAAAA");
+    --axis-bg-base: linear-gradient(180deg, #A9C3D6 0%, #F3DDB4 36%, #F0C9B4 64%, #D8B79A 100%);
+    --axis-veil: linear-gradient(180deg, rgba(255, 250, 243, 0.86), rgba(255, 248, 240, 0.72) 34%, rgba(255, 247, 240, 0.76));
+    --axis-veil-mobile: linear-gradient(180deg, rgba(255, 250, 243, 0.88), rgba(255, 248, 240, 0.78));
+    --axis-panel: rgba(255, 253, 250, 0.84);
+    --axis-panel-solid: #FFFDFA;
+    --axis-glass: linear-gradient(160deg, rgba(255, 253, 250, 0.5), rgba(255, 252, 247, 0.6));
+    --axis-panel-side: rgba(255, 253, 250, 0.8);
+    --axis-panel-border: rgba(255, 255, 255, 0.9);
+    --axis-text: #12302F;
+    --axis-text-muted: rgba(22, 52, 52, 0.84);
+    /* 深青制服色；直接當文字時再深一階，淺底才過 4.5:1 */
+    --axis-accent: #196558;
+    --axis-on-accent: #FFFFFF;
+    --axis-accent-2: #A93A68;
+    --axis-highlight: #8A5200;
+}
+
+/* ---------- 電源站 ---------- */
+:root {
+    color-scheme: dark;
+    --fill: rgba(180, 230, 218, 0.13); --line: rgba(190, 232, 222, 0.14);
+    --ok: #7fe3c0; --bad: #FF9A93; --bad-fill: #B3261E;
+    --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 44px -12px rgba(2, 8, 20, 0.6);
+    --sans: -apple-system, BlinkMacSystemFont, "Geist", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-theme="day"] {
+    color-scheme: light;
+    --fill: rgba(23, 100, 95, 0.1); --line: rgba(23, 80, 76, 0.17);
+    --ok: #0F6236; --bad: #8C1812;
+    --shadow: inset 0 1px 0 #FFFFFF, 0 18px 40px -14px rgba(92, 62, 40, 0.28);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--axis-bg); color: var(--axis-text); font: 16px/1.55 var(--sans);
+    display: flex; align-items: center; padding: 24px clamp(16px, 7vw, 150px); }
+h1, h2, p, dl, dd { margin: 0; }
+
+.scene { position: fixed; inset: 0; height: 100vh; height: 100lvh; z-index: -1; overflow: hidden; pointer-events: none; background: var(--axis-bg-base); }
+.scene i { position: absolute; inset: 0; }
+.scene i { background: var(--axis-bg-image) 62% 4% / cover no-repeat, var(--axis-bg-lqip) 62% 4% / cover no-repeat; }
+
+.panel { width: 100%; max-width: 440px; padding: 24px; border-radius: 24px; background: var(--axis-panel); border: 1px solid var(--axis-panel-border);
+    -webkit-backdrop-filter: var(--axis-panel-blur); backdrop-filter: var(--axis-panel-blur); box-shadow: var(--shadow); animation: rise 0.6s var(--ease); }
+@keyframes rise { from { transform: translateY(14px); } }  /* 不做淡入：動畫沒跑時卡片也要看得到 */
+
+.top { display: flex; align-items: center; gap: 10px; }
+.top img { width: 40px; height: 40px; }
+.top p { font-weight: 600; line-height: 1.25; margin-right: auto; }
+.top small { display: block; font-weight: 400; font-size: 13px; color: var(--axis-text-muted); }
+.round { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--fill); color: inherit; cursor: pointer; }
+.round svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.moon, [data-theme="day"] .sun { display: none; }
+[data-theme="day"] .moon { display: block; }
+
+.state { margin: 28px 0 20px; }
+.state h1 { font: 600 30px/1.3 var(--serif); display: flex; align-items: center; gap: 12px; }
+.state p { margin-top: 6px; color: var(--axis-text-muted); font-size: 15px; }
+.dot { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid var(--axis-text-muted); }
+[data-state="on"] .dot { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 22%, transparent); }
+[data-state="off"] .dot { border-color: var(--axis-highlight); }
+[data-state="lost"] .dot { border-color: var(--bad); }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--line); padding: 14px 0; margin-bottom: 20px; }
+.stats div + div { border-left: 1px solid var(--line); padding-left: 14px; }
+.stats dt { font-size: 13px; color: var(--axis-text-muted); }
+.stats dd { font-size: 19px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.btn { width: 100%; min-height: 50px; padding: 10px 18px; border: 1px solid transparent; border-radius: 999px; background: var(--fill); color: var(--axis-text);
+    font: 600 16px/1.3 var(--sans); cursor: pointer; transition: transform 0.28s var(--ease), filter 0.18s; }
+.btn + .btn { margin-top: 10px; }
+.btn.primary { background: var(--axis-accent); color: var(--axis-on-accent); }
+.btn.danger { background: transparent; border-color: color-mix(in srgb, var(--bad) 55%, transparent); color: var(--bad); }
+.btn.danger-solid { background: var(--bad-fill); color: #fff; }
+.btn:active:not(:disabled), .round:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (hover: hover) { .btn:hover:not(:disabled), .round:hover { filter: brightness(1.12); } }
+:focus-visible { outline: 3px solid var(--axis-accent-2); outline-offset: 2px; }
+
+.note { min-height: 24px; margin-top: 14px; font-size: 14px; color: var(--axis-text-muted); }
+.note.bad { color: var(--bad); }
+
+dialog { width: min(400px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--axis-panel-border); border-radius: 22px; background: var(--axis-panel-solid); color: var(--axis-text); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgba(4, 10, 24, 0.6); }
+dialog h2 { font: 600 22px/1.35 var(--serif); }
+dialog p { margin: 10px 0 0; color: var(--axis-text-muted); }
+dialog .warn { color: var(--bad); }
+.acts { display: flex; gap: 10px; margin-top: 22px; }
+.acts .btn { margin: 0; }
+
+/* 直式：背景換成人物置中的裁切，卡片放下面，臉不被遮住、拇指也按得到 */
+@media (max-aspect-ratio: 1/1) {
+    .scene i { background: var(--axis-bg-image-mobile) 50% 0 / cover no-repeat, var(--axis-bg-lqip-mobile) 50% 0 / cover no-repeat; }
+    body { align-items: flex-end; justify-content: center; padding: 16px 12px max(12px, env(safe-area-inset-bottom)); }
+    .panel { padding: 20px; }
+    .state { margin: 20px 0 16px; }
+    .state h1 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .panel { background: var(--axis-panel-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
