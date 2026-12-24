@@ -95,3 +95,6 @@ esp32/**/build/
 esp32/**/*.bin
 esp32/**/*.elf
 esp32/**/*.map
+
+# 備份中心的預設存放位置（內含帳號資料）
+backups/

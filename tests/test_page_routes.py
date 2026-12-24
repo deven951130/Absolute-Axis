@@ -28,7 +28,7 @@ print("ok")
 
 def test_nav_links_open_directly_and_old_virtual_url_redirects(tmp_path):
     hrefs = sorted(set(re.findall(r'<a class="(?:nav-row|tab|brand)" href="([^"]+)"', INDEX)))
-    assert len(hrefs) == 14 and "/virtual" in hrefs
+    assert len(hrefs) == 15 and "/virtual" in hrefs
     (tmp_path / "static").mkdir()
     (tmp_path / "static" / "index.html").write_text(INDEX, encoding="utf-8")
     env = {**os.environ, "AXIS_BASE_PATH": str(tmp_path)}
