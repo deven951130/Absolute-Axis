@@ -138,9 +138,9 @@ def listing(name: str, owner: str, path: str) -> list:
     return sorted(out, key=lambda x: (not x["is_dir"], x["name"]))
 
 
-def restore(user: dict, name: str, path: str) -> str:
+def restore(user: dict, name: str, path: str, owner: str = "") -> str:
     """複製到自己雲端硬碟的新資料夾，不覆蓋現有檔案。"""
-    src = inside(name, user["username"], path)
+    src = inside(name, owner or user["username"], path)
     home = storage.resolve(user, "", need="edit")
     storage.check_quota(home, storage.tree_size(src))
     label = f"還原 {name[:4]}-{name[4:6]}-{name[6:8]} {name[9:11]}{name[11:13]}"

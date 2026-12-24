@@ -264,6 +264,42 @@ class DiskSample(Base):
     hours = Column(Integer, nullable=True)
     life_left = Column(Integer, nullable=True)
 
+class SharedFolder(Base):
+    __tablename__ = "shared_folders"
+    __table_args__ = {"sqlite_autoincrement": True}        # 編號不重複使用：舊備份、快照裡的 @編號 不會變成別的資料夾
+    id = Column(Integer, primary_key=True)
+    name = Column(String, unique=True, nullable=False)
+    quota_bytes = Column(Integer, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class SharedAccess(Base):
+    __tablename__ = "shared_access"
+    id = Column(Integer, primary_key=True, index=True)
+    folder_id = Column(Integer, index=True, nullable=False)
+    username = Column(String, index=True, nullable=False)
+    permission = Column(String, nullable=False)            # view / edit
+
+class AppPassword(Base):
+    """WebDAV 連線密碼，只存雜湊。"""
+    __tablename__ = "app_passwords"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, index=True, nullable=False)
+    name = Column(String, nullable=False)
+    digest = Column(String, unique=True, nullable=False)
+    read_only = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    used_at = Column(DateTime, nullable=True)
+
+class FileIndex(Base):
+    __tablename__ = "file_index"
+    id = Column(Integer, primary_key=True)
+    owner = Column(String, index=True, nullable=False)
+    path = Column(String, nullable=False)
+    name = Column(String, index=True, nullable=False)      # 小寫檔名
+    is_dir = Column(Integer, default=0)
+    size = Column(Integer, default=0)
+    mtime = Column(Integer, default=0)
+
 class VMAccount(Base):
     __tablename__ = "vm_accounts"
     id = Column(Integer, primary_key=True, index=True)

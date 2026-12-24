@@ -6,6 +6,7 @@
             <button type="button" id="nas-nav-drive" class="files-nav nas-nav active" onclick="nasNav('drive')"><span class="fn-ico" style="background:#2E9BF0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>我的雲端硬碟</button>
             <button type="button" id="nas-nav-shared" class="files-nav nas-nav" onclick="nasNav('shared')"><span class="fn-ico" style="background:#2FB463"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"></path></svg></span>與我共用</button>
             <button type="button" id="nas-nav-sharing" class="files-nav nas-nav" onclick="nasNav('sharing')"><span class="fn-ico" style="background:#1F7A6D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"></path></svg></span>我分享的</button>
+            <div id="cloud-groups" class="files-groups"></div>
             <p class="files-heading">標記</p>
             <button type="button" id="nas-nav-starred" class="files-nav nas-nav" onclick="nasNav('starred')"><span class="fn-ico" style="background:#F2B233"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg></span>已加星號</button>
             <button type="button" id="nas-nav-recent" class="files-nav nas-nav" onclick="nasNav('recent')"><span class="fn-ico" style="background:#7C7C86"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg></span>最近使用</button>
@@ -45,6 +46,7 @@
                     <option value="name">依名稱</option><option value="modified">依修改日期</option><option value="size">依大小</option><option value="kind">依類型</option>
                 </select>
                 <button type="button" id="cloud-dir" class="round-btn sm" onclick="NASManager.setSort(NASManager.state.sort, !NASManager.state.desc)">↑</button>
+                <button type="button" id="cloud-group-trash" class="btn btn-sm btn-outline" onclick="groupTrash(NASManager.group())" hidden>最近刪除</button>
                 <button type="button" id="cloud-empty-trash" class="btn btn-sm btn-danger" onclick="NASManager.emptyTrash()" hidden>全部永久刪除</button>
             </div>
 

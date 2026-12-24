@@ -52,25 +52,28 @@ nasTab({ key: 'pools', label: '儲存池', feature: NAS_ADMIN, async load() {
 
 const snapTime = (n) => `${n.slice(0, 4)}-${n.slice(4, 6)}-${n.slice(6, 8)} ${n.slice(9, 11)}:${n.slice(11, 13)}`;
 nasTab({ key: 'snapshots', label: '快照', feature: 'snapshots', async load() {
-    const d = await cloudApi('/api/nas-admin/snapshots');
+    const [d, groups] = await Promise.all([cloudApi('/api/nas-admin/snapshots'), cloudApi('/api/shared/mine')]);
     this.every = d.running ? 2 : 0;
     const admin = !!d.settings;
     const browse = (name) => {
         const list = h('div', { class: 'cx-folders' }), at = h('p', { class: 'w-muted', role: 'status' });
-        let path = '';
+        let path = '', space = '';
+        const where = cxSelect([['', '我的檔案'], ...groups.map((g) => [g.space, g.name])], '');
+        where.setAttribute('aria-label', '位置');
+        where.onchange = () => { space = where.value; show(''); };
         const back = async (p, label) => {
             if (!await axisAsk({ title: `還原「${label}」？`, message: '會複製到你的雲端硬碟裡一個新的資料夾，不會覆蓋現有檔案。', ok: '還原' })) return;
-            try { const r = await cloudApi(`/api/nas-admin/snapshots/${name}/restore`, { path: p }); toastText(`已還原到「${r.folder}」`, 'success'); } catch (err) { toastText(err.message, 'error'); }
+            try { const r = await cloudApi(`/api/nas-admin/snapshots/${name}/restore`, { path: p, space }); toastText(`已還原到「${r.folder}」`, 'success'); } catch (err) { toastText(err.message, 'error'); }
         };
         const show = async (p) => {
             try {
-                const items = await cloudApi(`/api/nas-admin/snapshots/${name}/files?path=${encodeURIComponent(p)}`);
+                const items = await cloudApi(`/api/nas-admin/snapshots/${name}/files?path=${encodeURIComponent(p)}&space=${encodeURIComponent(space)}`);
                 path = p;
-                at.textContent = `目前：${p || '我的雲端硬碟'}`;
+                at.textContent = `目前：${p || where.selectedOptions[0].textContent}`;
                 list.replaceChildren(...[p ? h('button', { type: 'button', class: 'context-menu-item', text: '‹ 上一層', onclick: () => show(p.split('/').slice(0, -1).join('/')) }) : null, ...items.map((i) => { const full = `${p}/${i.name}`.replace(/^\//, ''); return h('div', { class: 'cd-item' }, h('div', {}, i.is_dir ? h('button', { type: 'button', class: 'sn-dir', text: `${i.name}/`, onclick: () => show(full) }) : h('b', { text: i.name }), h('small', { text: i.is_dir ? '資料夾' : `${NASManager.formatSize(i.size)} · ${i.modified}` })), cxBtn('還原', () => back(full, i.name))); }), items.length ? null : h('p', { class: 'w-muted', text: '空的資料夾' })].filter(Boolean));
             } catch (err) { at.textContent = err.message; }
         };
-        cxDialog(`快照 ${snapTime(name)}`, h('div', { class: 'cx-usage' }, at, list), cxBtn('還原這一層', () => back(path, path || '我的雲端硬碟'), 'btn-primary')).classList.add('wide');
+        cxDialog(`快照 ${snapTime(name)}`, h('div', { class: 'cx-usage' }, groups.length ? where : null, at, list), cxBtn('還原這一層', () => back(path, path || where.selectedOptions[0].textContent), 'btn-primary')).classList.add('wide');
         show('');
     };
     const keep = sxInput(d.settings?.keep, { type: 'number', min: '1', max: '365', 'aria-label': '保留幾份快照' });

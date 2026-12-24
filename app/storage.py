@@ -3,6 +3,7 @@
 空間（space）＝使用者看到的「從哪裡進去」：
   ""          自己的雲端硬碟
   "u:<帳號>"  別人共用給我的檔案或資料夾
+  "u:@<編號>" 共用資料夾（app/shared.py）
 root＝檔案實際屬於誰（資料庫用）："u:<擁有者>"。
 
 所有檔案操作都要先經過 resolve()，它負責：不能跳出根目錄、不能經符號連結跑出去、權限夠不夠、共用有沒有過期。
@@ -16,8 +17,9 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 
-from app import utils
-from app.database import (Album, AlbumItem, Download, FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, HomeItem, User, VaultBlob, WatchProgress)
+from app import fileindex, shared, utils
+from app.fileindex import touch
+from app.database import (Album, AlbumItem, AppPassword, Download, FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, HomeItem, SharedAccess, User, VaultBlob, WatchProgress)
 from app.features import get_setting
 
 KINDS = {
@@ -76,6 +78,11 @@ def resolve(user: dict, path: str = "", space: str = "", need: str = "view", exi
     me = user["username"]
     if not space or space == f"u:{me}":
         loc = _loc(me, path, "", "owner")
+    elif space.startswith("u:@"):
+        perm = shared.access(me, space[2:])
+        if not perm:
+            raise HTTPException(status_code=403, detail="沒有這個共用資料夾的權限")
+        loc = _loc(space[2:], path, space, perm)
     elif space.startswith("u:"):
         db = SessionLocal()
         try:
@@ -104,7 +111,8 @@ def resolve(user: dict, path: str = "", space: str = "", need: str = "view", exi
 
 
 def guard_write(user: dict, loc: Loc) -> None:
-    """寫入前的檢查點（目前沒有額外限制）。"""
+    """寫入前的檢查點。"""
+    touch(loc.owner)
 
 
 def check_name(name: str) -> str:
@@ -141,6 +149,8 @@ def tree_size(p: str) -> int:
 
 
 def quota_of(owner: str) -> int:
+    if shared.is_group(owner):
+        return shared.quota(owner)
     db = SessionLocal()
     try:
         u = db.query(User).filter(User.username == owner).first()
@@ -159,6 +169,7 @@ def check_quota(loc: Loc, extra: int) -> None:
 
 # ----------------- 活動紀錄 -----------------
 def record(user: dict, loc: Loc, action: str, detail: str = "") -> None:
+    touch(loc.owner)
     db = SessionLocal()
     try:
         db.add(FileActivity(root=loc.root, path=loc.rel, username=user["username"], action=action, detail=detail or None))
@@ -352,12 +363,13 @@ def place(user: dict, tmp: str, loc: Loc, conflict: str) -> Loc:
 
 # ----------------- 帳號改名、刪除 -----------------
 def rename_owner(old: str, new: str) -> None:
+    fileindex.forget(old)
     db = SessionLocal()
     try:
         r_old, r_new = f"u:{old}", f"u:{new}"
         for model, col in ((FileStar, "username"), (FileShare, "owner"), (FileShare, "target"), (TrashItem, "owner"), (ShareLink, "created_by"), (FileActivity, "username"),
                            (Album, "username"), (AlbumItem, "username"), (WatchProgress, "username"), (Download, "username"),
-                           (VaultBlob, "username"), (HomeItem, "username")):
+                           (VaultBlob, "username"), (HomeItem, "username"), (SharedAccess, "username"), (AppPassword, "username")):
             db.query(model).filter(getattr(model, col) == old).update({col: new})
         for model in (ShareLink, FileActivity, TrashItem, FileVersion):
             db.query(model).filter(model.root == r_old).update({"root": r_new})
@@ -371,6 +383,7 @@ def rename_owner(old: str, new: str) -> None:
 
 def delete_owner(name: str) -> None:
     """刪除帳號後清掉紀錄與舊版本，同名的新帳號不會繼承任何權限或檔案。"""
+    fileindex.forget(name)
     db = SessionLocal()
     try:
         root = f"u:{name}"
@@ -380,7 +393,7 @@ def delete_owner(name: str) -> None:
         db.query(ShareLink).filter((ShareLink.root == root) | (ShareLink.created_by == name)).delete()
         db.query(TrashItem).filter(TrashItem.owner == name).delete()
         db.query(FileActivity).filter(FileActivity.root == root).delete()
-        for model in (Album, AlbumItem, WatchProgress, Download, VaultBlob):
+        for model in (Album, AlbumItem, WatchProgress, Download, VaultBlob, SharedAccess, AppPassword):
             db.query(model).filter(model.username == name).delete()
         db.commit()
     finally:
