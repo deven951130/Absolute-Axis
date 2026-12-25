@@ -11,5 +11,5 @@ proxmoxer==2.1.0
 requests==2.33.0
 paramiko==3.5.1
 aiofiles==23.2.1
-pillow==12.3.0
+pillow==13.0.0
 pypdf==7.4.2

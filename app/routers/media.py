@@ -40,7 +40,7 @@ def read_exif(p: str) -> dict:
     """拍攝時間（EXIF DateTimeOriginal，退而求其次用 DateTime）與尺寸；不支援的格式回傳空值。"""
     from PIL import Image
     try:
-        with Image.open(p) as im:
+        with Image.open(p, formats=["JPEG", "PNG", "WEBP", "GIF"]) as im:
             ex = im.getexif()
             raw = str((ex.get_ifd(0x8769) or {}).get(0x9003) or ex.get(0x0132) or "")
             w, h = im.size
