@@ -350,7 +350,7 @@ def info(path: str, space: str = "", user: dict = Depends(get_current_user_obj))
 def _image_info(p):
     from PIL import Image
     try:
-        with Image.open(p) as im:
+        with Image.open(p, formats=["JPEG", "PNG", "WEBP", "GIF"]) as im:
             ex = im.getexif()
             # 不回傳 GPS：檔案共用出去時不洩漏拍攝地點
             taken = (ex.get_ifd(0x8769) or {}).get(0x9003) or ex.get(0x0132)
