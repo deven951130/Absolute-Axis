@@ -7,13 +7,14 @@ const Suite = {
     pages: {}, seq: {}, timers: {},
 
     add(page, tab) { (this.pages[page] ||= []).push(tab); },
-    tabs(page) { return this.pages[page].filter((t) => !t.admin || this.admin()); },
+    tabs(page) { return this.pages[page].filter((t) => !t.feature || axisCan(t.feature)); },
     admin() { return localStorage.getItem('axis_role') === 'Administrator'; },
 
     open(page, key = new URLSearchParams(location.search).get('tab') || localStorage.getItem(`suite-${page}`)) {
         const root = document.querySelector(`[data-suite="${page}"]`);
         const tabs = this.tabs(page);
         const tab = tabs.find((t) => t.key === key) || tabs[0];
+        if (!tab) return root.replaceChildren(axisState('empty', '這個功能還沒有開放給你', '請向管理員詢問。'));
         localStorage.setItem(`suite-${page}`, tab.key);
         const bar = h('div', { class: 'suite-tabs', role: 'tablist' }, ...tabs.map((t) => h('button', { type: 'button', role: 'tab', id: `st-${page}-${t.key}`,
             'aria-selected': String(t === tab), 'aria-controls': `sb-${page}`, tabindex: t === tab ? '0' : '-1', text: t.label, onclick: () => this.open(page, t.key) })));
@@ -114,4 +115,9 @@ function sxChart(data, lines, { max = 100, unit = '%' } = {}) {
         h('div', { class: 'sx-axis num' }, h('span', { text: time(data[0].t) }), h('span', { text: time(data.at(-1).t) })));
 }
 Object.assign(window, { Suite, sxCard, sxPill, sxTable, sxAgo, sxSwitch, sxInput, sxChart });
+/** 開放清單可能被管理員改過：進站後重新讀一次，選單跟著更新 */
+if (localStorage.getItem('axis_token')) cloudApi('/api/features').then((d) => {
+    localStorage.setItem('axis-features', JSON.stringify(d.features.filter((f) => f.allowed).map((f) => f.key)));
+    axisShowPages();
+}).catch(() => {});
 document.addEventListener('view-switched', (e) => { if (Suite.pages[e.detail.view]) Suite.open(e.detail.view); });

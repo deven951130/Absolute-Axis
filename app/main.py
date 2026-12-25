@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app.config import BASE_PATH, ALLOWED_ORIGINS
 from app.database import engine, Base, ensure_columns
 from app.utils import init_db_user
-from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy, cloud, share_links, backup as backup_api, monitor as monitor_api, automation as automation_api
+from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy, cloud, share_links, backup as backup_api, monitor as monitor_api, automation as automation_api, media, downloads
 from app import automation, backup, features, jobs, monitor
 
 # 不對外提供 API 文件頁與 openapi.json（安全性修正：不公開完整 API 清單）
@@ -86,6 +86,7 @@ if minecraft.MC_CONTAINER:
 
 # 背景排程：監控取樣、自動化規則（AXIS_SCHEDULER=0 關閉）
 backup.recover_interrupted()
+downloads.recover_interrupted()
 monitor.LISTENERS.append(automation.on_alert)
 jobs.every(60, "monitor", monitor.tick)
 jobs.every(20, "automation", automation.tick)
@@ -125,6 +126,8 @@ app.include_router(share_links.router)
 app.include_router(backup_api.router)
 app.include_router(monitor_api.router)
 app.include_router(automation_api.router)
+app.include_router(media.router)
+app.include_router(downloads.router)
 
 
 # ----------------- 靜態與首頁路由 -----------------
@@ -151,6 +154,7 @@ import time as _time
 @app.get("/feedback-hub")
 @app.get("/goals")
 @app.get("/ops")
+@app.get("/media")
 def home():
     index_path = os.path.join(BASE_PATH, "static", "index.html")
     if os.path.exists(index_path):

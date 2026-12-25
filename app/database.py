@@ -180,6 +180,53 @@ class AutomationRun(Base):
     message = Column(String, nullable=True)
     trigger = Column(String, nullable=True)                # schedule / alert / manual
 
+class MediaMeta(Base):
+    """照片拍攝時間的快取；檔案改過（mtime、大小不同）就重讀。"""
+    __tablename__ = "media_meta"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, index=True, nullable=False)
+    path = Column(String, index=True, nullable=False)
+    stamp = Column(String, nullable=False)                 # "<mtime_ns>-<size>"
+    taken = Column(String, nullable=True)                  # 本地時間 ISO，讀不到是 None
+    width = Column(Integer, nullable=True)
+    height = Column(Integer, nullable=True)
+
+class Album(Base):
+    __tablename__ = "albums"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, index=True, nullable=False)
+    name = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class AlbumItem(Base):
+    __tablename__ = "album_items"
+    id = Column(Integer, primary_key=True, index=True)
+    album_id = Column(Integer, index=True, nullable=False)
+    username = Column(String, index=True, nullable=False)
+    path = Column(String, nullable=False)
+
+class WatchProgress(Base):
+    __tablename__ = "watch_progress"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, index=True, nullable=False)
+    path = Column(String, index=True, nullable=False)
+    position = Column(Float, default=0)
+    duration = Column(Float, default=0)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+class Download(Base):
+    __tablename__ = "downloads"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, index=True, nullable=False)
+    url = Column(Text, nullable=False)
+    folder = Column(String, default="")
+    name = Column(String, nullable=True)
+    size = Column(Integer, nullable=True)                  # 伺服器沒說就是 None
+    received = Column(Integer, default=0)
+    status = Column(String, default="wait")                # wait / run / done / failed / cancelled
+    message = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 class VMAccount(Base):
     __tablename__ = "vm_accounts"
     id = Column(Integer, primary_key=True, index=True)
