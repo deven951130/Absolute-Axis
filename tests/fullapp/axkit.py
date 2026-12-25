@@ -4,17 +4,12 @@
 """
 import os
 import secrets
-import tempfile
 
-os.environ.setdefault("AXIS_BASE_PATH", tempfile.mkdtemp(prefix="axis-test-"))
-os.environ.setdefault("AXIS_JWT_SECRET", "t" * 64)
-os.makedirs(os.path.join(os.environ["AXIS_BASE_PATH"], "static"), exist_ok=True)
+from fastapi.testclient import TestClient
 
-from fastapi.testclient import TestClient  # noqa: E402
-
-from app import utils  # noqa: E402
-from app.database import SessionLocal, User  # noqa: E402
-from app.main import app  # noqa: E402
+from app import utils
+from app.database import SessionLocal, User
+from app.main import app
 
 client = TestClient(app)
 

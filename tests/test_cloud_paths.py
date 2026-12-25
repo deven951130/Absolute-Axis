@@ -13,12 +13,14 @@ import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
 from app import utils  # noqa: E402
+from app.database import Base, engine  # noqa: E402
 from app.models import ToggleRequest  # noqa: E402
 from app.routers import nas  # noqa: E402
 
 
 @pytest.fixture
 def root(tmp_path, monkeypatch):
+    Base.metadata.create_all(bind=engine)
     monkeypatch.setattr(utils, "NAS_ROOT", str(tmp_path))
     monkeypatch.setattr(nas, "NAS_ROOT", str(tmp_path))
     monkeypatch.setattr(nas, "log_event", lambda *a: None)
@@ -100,12 +102,12 @@ def test_trash_restore_delete_still_work(root):
     assert not (root / "ad" / "sub" / "a.txt").exists()
 
     nas.restore_from_trash(ToggleRequest(path="a.txt"), user=_user("ad"))
-    assert (root / "ad" / "a.txt").read_text() == "hello"
+    assert (root / "ad" / "sub" / "a.txt").read_text() == "hello"  # 還原到原本的資料夾
 
-    nas.move_to_trash(ToggleRequest(path="a.txt"), user=_user("ad"))
+    nas.move_to_trash(ToggleRequest(path="sub/a.txt"), user=_user("ad"))
     nas.delete_nas(ToggleRequest(path="a.txt"), user=_user("ad"))
     assert not (root / ".trash" / "ad" / "a.txt").exists()
-    assert not (root / "ad" / "a.txt").exists()
+    assert not (root / "ad" / "sub" / "a.txt").exists()
 
 
 def test_delete_from_drive_still_works(root):

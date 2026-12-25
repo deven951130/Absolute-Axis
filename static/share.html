@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="color-scheme" content="light dark">
+<title>檔案分享 · Absolute Axis</title>
+<style>
+:root { --bg: #F6EBDD; --card: #FFFDFA; --text: #12302F; --muted: #48605F; --accent: #196558; --on: #FFF; --line: #D9CDBE; --bad: #B3261E; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0B1E3A; --card: #12283F; --text: #F3FBF8; --muted: #B4CBCB; --accent: #7FE3C0; --on: #06281F; --line: #2C4760; --bad: #FF8A80; } }
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: var(--bg); color: var(--text); font: 16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+main { width: min(420px, 100%); padding: 32px 28px; border-radius: 24px; background: var(--card); }
+.brand { font-size: 14px; color: var(--muted); }
+h1 { margin: 6px 0 4px; font-size: 22px; line-height: 1.4; overflow-wrap: anywhere; }
+p { color: var(--muted); font-size: 15px; } .bad { color: var(--bad); }
+form, .go { margin-top: 20px; display: grid; gap: 12px; }
+label { font-size: 14px; }
+input { width: 100%; min-height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; }
+button, a.btn { display: grid; place-items: center; min-height: 48px; border: 0; border-radius: 24px; background: var(--accent); color: var(--on); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+    <p class="brand">Absolute Axis 檔案分享</p>
+    <h1 id="t">正在開啟…</h1>
+    <p id="m" role="status"></p>
+    <form id="f" hidden><label>這個連結有密碼<input id="p" type="password" autocomplete="off" required></label><button>開啟</button></form>
+    <div class="go"><a id="d" class="btn" hidden>下載</a><a id="l" class="btn" href="/login" hidden>登入 Axis</a></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id), token = location.pathname.split('/').pop();
+const size = (n) => n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+async function open_(password) {
+    const headers = { 'Content-Type': 'application/json' }, me = localStorage.getItem('axis_token');
+    if (me) headers.Authorization = 'Bearer ' + me;
+    let r, d;
+    try { r = await fetch('/api/public/links/' + encodeURIComponent(token), { method: 'POST', headers, body: JSON.stringify({ password: password || '' }) }); d = await r.json(); }
+    catch (_) { $('t').textContent = '連不上伺服器'; $('m').textContent = '請檢查網路後重新整理。'; return; }
+    $('m').className = r.ok ? '' : 'bad';
+    if (r.ok && d.need_password) { $('t').textContent = '需要密碼'; $('m').textContent = '請向分享的人詢問。'; $('f').hidden = false; $('p').focus(); return; }
+    if (!r.ok) {
+        if (r.status === 403) { $('m').textContent = '密碼不正確，請再試一次。'; $('p').select(); return; }
+        $('t').textContent = r.status === 401 ? '要先登入' : r.status === 429 ? '請稍後再試' : '打不開這個連結'; $('m').textContent = d.detail; $('f').hidden = true; $('l').hidden = r.status !== 401; return;
+    }
+    $('f').hidden = true; $('t').textContent = d.name;
+    $('m').textContent = `${d.is_dir ? '資料夾，會打包成 zip' : '檔案'} · ${size(d.size)} · ${d.expires_at.slice(0, 16).replace('T', ' ')} 到期`;
+    $('d').href = d.url; $('d').hidden = false; $('d').focus();
+}
+$('f').addEventListener('submit', (e) => { e.preventDefault(); open_($('p').value); });
+open_();
+</script>
+</body>
+</html>
