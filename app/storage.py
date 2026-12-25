@@ -405,7 +405,7 @@ def thumbnail(p: str, size: int):
         return out
     from PIL import Image, ImageOps
     try:
-        with Image.open(p) as im:
+        with Image.open(p, formats=["JPEG", "PNG", "WEBP", "GIF"]) as im:
             if im.width * im.height > MAX_PIXELS:
                 return None
             im.draft("RGB", (size, size))
