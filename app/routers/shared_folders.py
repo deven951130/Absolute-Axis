@@ -10,7 +10,7 @@ import threading
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app import fileindex, shared, storage, utils
+from app import fileindex, shared, storage, utils, writeguard
 from app.database import AppPassword, FileShare, SessionLocal, SharedAccess, SharedFolder, User
 from app.features import get_setting, require_feature, set_setting
 from app.timefmt import local_iso
@@ -136,6 +136,7 @@ def folder_trash_action(fid: int, req: TrashRequest, user: dict = Depends(get_cu
     if req.stored not in names:
         raise HTTPException(status_code=404, detail="項目已經不在了")
     if req.forever:
+        writeguard.check(user["username"])
         storage.purge(owner, req.stored)
         log_event(user["username"], f"NAS: Permanently deleted an item from shared folder #{fid}")
         return {"status": "ok"}

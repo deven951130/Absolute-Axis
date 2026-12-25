@@ -10,6 +10,8 @@ docker==7.1.0
 proxmoxer==2.1.0
 requests==2.33.0
 paramiko==3.5.1
+cryptography==51.0.1
+segno==1.6.6
 aiofiles==23.2.1
 pillow==13.0.0
 pypdf==7.4.2

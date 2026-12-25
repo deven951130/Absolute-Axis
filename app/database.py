@@ -240,6 +240,16 @@ class VaultBlob(Base):
     ct = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+class TwoFactor(Base):
+    """登入兩步驟驗證；金鑰加密存放，復原碼只存雜湊。"""
+    __tablename__ = "two_factor"
+    id = Column(Integer, primary_key=True)
+    username = Column(String, unique=True, nullable=False)
+    secret = Column(String, nullable=False)
+    last_step = Column(Integer, default=0)                 # 用過的時間格，同一個驗證碼不能再用
+    recovery = Column(String, default="[]")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 class HomeItem(Base):
     """家用儀表板的購物清單與留言，所有能用這個功能的人共用。"""
     __tablename__ = "home_items"

@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from app import shared, storage, utils
+from app import shared, storage, utils, writeguard
 from app.database import AppPassword, SessionLocal, User
 from app.features import can_use, get_setting
 from app.routers.shared_folders import digest
@@ -166,6 +166,9 @@ def transfer(request, user, path, how) -> Response:
         shutil.move(src.abs, dst.abs)
         storage.move_records(src.root, src.rel, dst.root, dst.rel)
         storage.touch(src.owner)
+        old, new = os.path.basename(src.abs), os.path.basename(dst.abs)
+        if old != new:
+            writeguard.note(user["username"], writeguard.odd_rename(old, new))
     elif os.path.isdir(src.abs):
         shutil.copytree(src.abs, dst.abs)
     else:

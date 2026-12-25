@@ -7,6 +7,7 @@ from app.models import LoginRequest
 from app.naming import USERNAME_RULE, valid_username
 from app.utils import verify_password, create_access_token, log_event, get_password_hash
 from app.database import get_db, User
+from app import twofactor
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -54,6 +55,18 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
             log_event(req.username or "Unknown", "SECURITY: Authentication Failure.")
         except: pass
         raise HTTPException(status_code=401, detail="Unauthorized")
+    # 兩步驟驗證：猜錯驗證碼和猜錯密碼算在同一個上限；全部通過才清掉失敗次數
+    if twofactor.enabled(user.username):
+        if not req.otp.strip():
+            raise HTTPException(status_code=401, detail="OTP_REQUIRED")
+        how = twofactor.verify(user.username, req.otp)
+        if not how:
+            for key in keys:
+                _login_failures[key].append(now)
+            log_event(user.username, "SECURITY: Two-step login failure.")
+            raise HTTPException(status_code=401, detail="OTP_INVALID")
+        if how == "recovery":
+            log_event(user.username, "SECURITY: Signed in with a recovery code.")
     for key in keys:
         _login_failures.pop(key, None)
     
