@@ -366,7 +366,18 @@ body.light-mode .seg-count { color: #FFFFFF; }
 .dlg-preview { width: min(1200px, 100%); height: min(88dvh, 900px); display: flex; flex-direction: column; overflow: hidden; border-radius: 26px; background: var(--card-solid); border: 1px solid var(--glass-border); box-shadow: var(--shadow); }
 .dlg-preview header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--border-color); font-weight: 600; }
 .dlg-preview header span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dlg-preview > div { flex: 1; overflow: auto; display: flex; justify-content: center; align-items: center; background: #081222; color: #F3FBF8; }
+/* 預覽區跟著晝／夜主題；只有圖片與影片用深色襯底，文字與說明一律用主題文字色 */
+#preview-content { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: 16px; text-align: center; background: var(--card-solid); color: var(--text-main); }
+#preview-content[data-kind="image"], #preview-content[data-kind="video"] { padding: 0; background: #0B1626; color: #F3FBF8; }
+#preview-content[data-kind="pdf"], #preview-content[data-kind="text"] { padding: 0; }
+#preview-content img, #preview-content video { max-width: 100%; max-height: 100%; object-fit: contain; }
+#preview-content audio { width: min(520px, 100%); }
+#preview-content iframe { width: 100%; height: 100%; border: 0; background: #FFFFFF; }
+#preview-content pre { flex: 1; align-self: stretch; overflow: auto; margin: 0; padding: 24px 28px; text-align: left; font-family: var(--font-mono); font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-main); }
+.pv-note { font-size: 14px; color: var(--text-muted); }
+.pv-bar { width: min(320px, 80%); height: 6px; border-radius: 3px; overflow: hidden; background: var(--fill); }
+.pv-bar i { display: block; width: 40%; height: 100%; border-radius: 3px; background: var(--accent-color); animation: pvSlide 1.1s ease-in-out infinite alternate; }
+@keyframes pvSlide { from { transform: translateX(-60%); } to { transform: translateX(210%); } }
 .context-menu { padding: 6px; border-radius: 18px; }
 button.context-menu-item { width: 100%; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 14px; text-align: left; min-height: 40px; }
 .context-menu-item svg, .menu-btns svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
