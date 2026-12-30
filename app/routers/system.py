@@ -21,8 +21,10 @@ from app.routers.minecraft import MC_LXC_IP, MC_LXC_PORT, mc_overview_specs, mc_
 
 router = APIRouter(tags=["system"])
 
-# --- 網際網路測速器 (每 300 秒更新) ---
+# --- 網際網路測速器（只在管理員按「測速」時跑） ---
 # 用 Cloudflare 的公開測速端點；原本的 speedtest-cli 會被 speedtest.net 擋（403）。
+# 2026-12-30（零拓 T-20261225-09，品管 12-29）：原本總覽每 5 分鐘自動測一次，每小時約 500 MB 流量，
+# 而且每次都連到 speed.cloudflare.com。改成 POST /api/system/speedtest（只限管理員）才測，總覽只顯示上次結果。
 import threading
 
 SPEEDTEST_URL = "https://speed.cloudflare.com"
@@ -182,11 +184,6 @@ def get_metrics(user: dict = Depends(get_current_user_obj)):
     nas_used_bytes = get_dir_size(NAS_ROOT)
     nas_total_bytes = shutil.disk_usage(NAS_ROOT).total
 
-    now = time.time()
-    if not SPEEDTEST_STATE["running"] and (now - SPEEDTEST_STATE["last_try"] > 300):
-        SPEEDTEST_STATE["running"] = True
-        threading.Thread(target=perform_speedtest, daemon=True).start()
-
     cpu_percent = read_cpu_percent()
     temps = psutil.sensors_temperatures()
     cpu_temp = 0
@@ -210,11 +207,34 @@ def get_metrics(user: dict = Depends(get_current_user_obj)):
             "percent": (nas_used_bytes / nas_total_bytes) * 100 if nas_total_bytes > 0 else 0,
             "health": "Healthy", "temp": round(cpu_temp - 5)
         },
-        "bandwidth": {
-            "up": f"{SPEEDTEST_STATE['up_mbps']:.2f} Mbps" if SPEEDTEST_STATE['last_check'] > 0 else "測速中...",
-            "down": f"{SPEEDTEST_STATE['down_mbps']:.2f} Mbps" if SPEEDTEST_STATE['last_check'] > 0 else "測速中..."
-        }
+        "bandwidth": bandwidth_view()
     }
+
+
+def bandwidth_view() -> dict:
+    """總覽顯示的網速：有結果就顯示上次結果；沒有結果時說明是測速中還是還沒測過（不自動測）。"""
+    if SPEEDTEST_STATE["last_check"] > 0:
+        up, down = f"{SPEEDTEST_STATE['up_mbps']:.2f} Mbps", f"{SPEEDTEST_STATE['down_mbps']:.2f} Mbps"
+    else:
+        up = down = "測速中..." if SPEEDTEST_STATE["running"] else "尚未測速"
+    return {"up": up, "down": down, "running": SPEEDTEST_STATE["running"],
+            "last_check": SPEEDTEST_STATE["last_check"] or None,
+            "last_try": SPEEDTEST_STATE["last_try"] or None}
+
+
+SPEEDTEST_MIN_GAP = 60  # 秒；連按也不會一直重測
+
+
+@router.post("/api/system/speedtest")
+def start_speedtest(user: dict = Depends(require_admin)):
+    """管理員手動測速。正在測或 60 秒內剛測過就不再開新的，直接回目前狀態。"""
+    now = time.time()
+    started = False
+    if not SPEEDTEST_STATE["running"] and now - SPEEDTEST_STATE["last_try"] >= SPEEDTEST_MIN_GAP:
+        SPEEDTEST_STATE["running"] = True
+        threading.Thread(target=perform_speedtest, daemon=True).start()
+        started = True
+    return {"started": started, "bandwidth": bandwidth_view()}
 
 
 def mask_ip(ip: str) -> str:

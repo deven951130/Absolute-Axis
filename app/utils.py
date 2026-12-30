@@ -107,6 +107,15 @@ def require_admin(user: dict = Depends(get_current_user_obj)):
     return user
 
 
+def is_active_account(user) -> bool:
+    """和登入同一條規則（app/routers/auth.py）：只有 Approved 的帳號算數。
+
+    帳號被拒絕或停用時，之前發出去的 token 還沒過期，不能因此繼續看到只給登入者的資料
+    （例如接案中樞訪客的手機、Line；零拓 T-20261225-09，品管 12-24）。
+    """
+    return getattr(user, "status", "Approved") == "Approved"
+
+
 def get_current_user_obj_optional(authorization: str = Header(None), db: Session = Depends(get_db)):
     if not authorization or not authorization.startswith("Bearer "): 
         return None
@@ -117,8 +126,8 @@ def get_current_user_obj_optional(authorization: str = Header(None), db: Session
         if username is None:
             return None
         user = db.query(User).filter(User.username == username).first()
-        if user is None:
-            return None
+        if user is None or not is_active_account(user):
+            return None  # 被拒絕／停用／審核中：當作沒登入
         return {"username": user.username, "role": user.role, "avatar": user.avatar, "quota_bytes": user.quota_bytes}
     except jwt.PyJWTError:
         return None
