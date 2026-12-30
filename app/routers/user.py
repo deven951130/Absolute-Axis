@@ -7,7 +7,7 @@ from app.naming import USERNAME_RULE, valid_username
 from app.utils import get_current_user_obj, get_password_hash, log_event
 from app import storage
 from app.config import NAS_ROOT
-from app.database import get_db, User
+from app.database import AppPassword, get_db, User
 
 router = APIRouter(prefix="/api/user", tags=["user"])
 
@@ -44,6 +44,8 @@ def update_profile(req: ProfileUpdate, user: dict = Depends(get_current_user_obj
 
     if req.new_pass: 
         user_obj.password_hash = get_password_hash(req.new_pass)
+        # 改密碼通常是懷疑外洩：連線密碼（WebDAV）一併作廢，要用的裝置重建
+        db.query(AppPassword).filter(AppPassword.username == final_name).delete()
         
     if req.avatar is not None: 
         user_obj.avatar = req.avatar

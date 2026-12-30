@@ -8,7 +8,7 @@ from app.naming import USERNAME_RULE, valid_username
 from app.utils import get_current_user_obj, get_password_hash, log_event
 from app import storage
 from app.config import NAS_ROOT, QUOTA_PER_USER
-from app.database import get_db, User, FileStar, FileShare
+from app.database import AppPassword, get_db, User, FileStar, FileShare
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -61,6 +61,7 @@ def admin_update_user(req: AdminUserUpdate, user: dict = Depends(get_current_use
     
     if req.new_pass:
         target_user_obj.password_hash = get_password_hash(req.new_pass)
+        db.query(AppPassword).filter(AppPassword.username == target_user_obj.username).delete()
     if req.new_role:
         target_user_obj.role = req.new_role
     if req.quota_gb:

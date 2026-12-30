@@ -128,7 +128,7 @@ def dav():
     client.post("/api/shared/webdav", json={"on": True}, headers=ADMIN)
 
     def make(name, head, read_only=False):
-        token = client.post("/api/shared/webdav/passwords", json={"name": "筆電", "read_only": read_only}, headers=head).json()["password"]
+        token = client.post("/api/shared/webdav/passwords", json={"name": "筆電", "read_only": read_only, "password": "test-pass-1"}, headers=head).json()["password"]
         auth = {"Authorization": "Basic " + base64.b64encode(f"{name}:{token}".encode()).decode()}
         return lambda m, path="", data=None, **h: client.request(m, "/dav/" + quote(path), content=data, headers={**auth, **{k.replace("_", "-"): v for k, v in h.items()}})
     yield make
@@ -203,6 +203,59 @@ def test_webdav_limits(dav):
 
 
 # ---------- SMB／NFS ----------
+def test_webdav_password_needs_reconfirm_and_dies_with_password_change(dav):
+    """品管 12-25 #64 中：只有登入憑證換不到 WebDAV 權限；改密碼後舊的連線密碼全部失效。"""
+    from app.routers.auth import _login_failures
+    name, head = new_user()
+    url = "/api/shared/webdav/passwords"
+    assert client.post(url, json={"name": "a"}, headers=head).status_code == 400
+    assert client.post(url, json={"name": "a", "password": "wrong-pass"}, headers=head).status_code == 400
+    _login_failures.clear()
+    assert client.get("/api/shared/webdav", headers=head).json()["passwords"] == []
+    go = dav(name, head)
+    assert go("PROPFIND", Depth="0").status_code == 207
+    assert client.post("/api/user/update_profile", json={"new_pass": "test-pass-2"}, headers=head).status_code == 200
+    assert go("PROPFIND", Depth="0").status_code == 401 and client.get("/api/shared/webdav", headers=head).json()["passwords"] == []
+    go2 = client.post(url, json={"name": "b", "password": "test-pass-2"}, headers=head)
+    assert go2.status_code == 200
+    assert client.post("/api/admin/update_user", json={"target_user": name, "new_pass": "test-pass-3"}, headers=ADMIN).status_code == 200
+    assert client.get("/api/shared/webdav", headers=head).json()["passwords"] == []
+
+
+def test_reconfirm_asks_code_when_2fa_on(monkeypatch):
+    from app import twofactor
+    name, head = new_user()
+    client.post("/api/features/webdav", json={"access": "member"}, headers=ADMIN)
+    monkeypatch.setattr(twofactor, "enabled", lambda u: True)
+    r = client.post("/api/shared/webdav/passwords", json={"name": "a", "password": "test-pass-1"}, headers=head)
+    assert r.status_code == 400 and "驗證碼" in r.json()["detail"]
+    client.post("/api/features/webdav", json={"access": "admin"}, headers=ADMIN)
+
+
+def test_deleted_account_snapshots_not_inherited():
+    """品管 12-25 #63 中：刪除帳號後同名新帳號看不到舊快照；改名時快照跟著走。"""
+    from app.database import SessionLocal, User
+    gone, _ = new_user()
+    moved, _ = new_user()
+    put(gone, "文件/秘密.txt", b"old")
+    put(moved, "文件/a.txt", b"mine")
+    snapshots.create()
+    snap = snapshots.names()[0]
+    storage.delete_owner(gone)
+    with pytest.raises(snapshots.SnapshotError):
+        snapshots.inside(snap, gone, "文件/秘密.txt")
+    parked = [n for n in os.listdir(os.path.join(snapshots.folder(), snap)) if n.startswith(f".deleted-{gone}-")]
+    assert len(parked) == 1     # 沒有直接刪：勒索鎖期間快照要保留，輪替時才清
+    with pytest.raises(snapshots.SnapshotError):
+        snapshots.inside(snap, parked[0], "")
+    new = "u" + moved[1:] + "x"
+    storage.rename_owner(moved, new)
+    assert open(snapshots.inside(snap, new, "文件/a.txt"), "rb").read() == b"mine"
+    with pytest.raises(snapshots.SnapshotError):
+        snapshots.inside(snap, moved, "文件/a.txt")
+    snapshots.remove(snap)
+
+
 def test_export_config_text():
     fid, _sp, _ = folder()
     post = lambda **k: client.post("/api/shared/export", json={"folder_id": fid, "host_path": "/opt/axis/nas", "protocol": "smb", "users": "tom amy", **k}, headers=ADMIN)
