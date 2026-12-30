@@ -49,7 +49,6 @@ function renderLoad(cpu, ram) {
 }
 
 // ---------- 網速：記住上一次的結果，重新整理時直接顯示，不回到「測速中」 ----------
-const _bwSince = Date.now();
 function renderBandwidth(bw) {
     let last = null;
     try { last = JSON.parse(localStorage.getItem('axis-bw')); } catch (_) { /* 壞掉就當作沒有 */ }
@@ -61,7 +60,25 @@ function renderBandwidth(bw) {
     set('bw-up', last ? last.up : '--');
     set('bw-dn', last ? last.down : '--');
     const at = last && new Date(last.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
-    set('bw-note', last ? `上次測速 ${at}` : Date.now() - _bwSince < 60000 ? '第一次測速中…' : '目前測不到網速，伺服器會自動重試');
+    // 2026-12-30：不再自動測速，只有管理員按「測速」才測（每次約 40 MB，連到 speed.cloudflare.com）。
+    const role = localStorage.getItem('axis_role');
+    const isAdmin = (role === 'admin' || role === 'Administrator');
+    const btn = document.getElementById('bw-test');
+    if (btn) { btn.style.display = isAdmin ? '' : 'none'; btn.disabled = !!bw.running; }
+    set('bw-note', bw.running ? '測速中…' : last ? `上次測速 ${at}` : isAdmin ? '尚未測速，按「測速」開始' : '尚未測速');
+}
+
+async function runSpeedtest() {
+    const btn = document.getElementById('bw-test');
+    if (btn) btn.disabled = true;
+    try {
+        const r = await authFetch('/api/system/speedtest', { method: 'POST' });
+        if (r && r.ok) {
+            const d = await r.json();
+            if (!d.started && !d.bandwidth.running) showToast('剛測過，請一分鐘後再試', 'info');
+            renderBandwidth(d.bandwidth);
+        } else if (btn) { btn.disabled = false; }
+    } catch (_) { if (btn) btn.disabled = false; }
 }
 
 function initCharts() {

@@ -85,26 +85,60 @@ assert m["sys_disk"]["temp"] == 48, m   # 30 + 50*0.4 - 2
 """)
 
 
-def test_failed_speedtest_waits_before_retrying():
+def test_overview_never_starts_a_speedtest_by_itself():
+    """T-20261225-09：總覽每 5 秒讀一次，不再每 5 分鐘自動測速（每小時約 500 MB、連 speed.cloudflare.com）。"""
     run("""
 S.get_dir_size = lambda p: 0
 S.shutil = SimpleNamespace(disk_usage=lambda p: SimpleNamespace(total=100, used=10))
 tries = []
-def boom():
-    tries.append(clock[0]); raise RuntimeError("403")
-S.measure_bandwidth = boom
+S.measure_bandwidth = lambda: tries.append(clock[0]) or (1.0, 1.0)
 class Now:                                # 立刻在原地執行，不開背景執行緒
     def __init__(self, target, daemon=None): self.target = target
     def start(self): self.target()
 S.threading = SimpleNamespace(Thread=Now)
-for _ in range(60):                       # 5 分鐘內每 5 秒一次
+for _ in range(120):                      # 10 分鐘內每 5 秒一次
     m = S.get_metrics({}); clock[0] += 5
-assert len(tries) == 1, tries
-assert m["bandwidth"]["down"] == "測速中...", m   # 沒有成功過就不顯示 0.00
-clock[0] += 5
-S.get_metrics({})
-assert len(tries) == 2, tries
+assert tries == [], tries
+assert m["bandwidth"]["down"] == "尚未測速" and m["bandwidth"]["running"] is False, m
+""")
+
+
+def test_admin_speedtest_runs_once_per_minute_and_keeps_failures_quiet():
+    run("""
+tries = []
+def boom():
+    tries.append(clock[0]); raise RuntimeError("403")
+S.measure_bandwidth = boom
+class Now:
+    def __init__(self, target, daemon=None): self.target = target
+    def start(self): self.target()
+S.threading = SimpleNamespace(Thread=Now)
+r = S.start_speedtest({"role": "admin"})
+assert r["started"] is True and len(tries) == 1, (r, tries)
+assert r["bandwidth"]["down"] == "尚未測速", r   # 失敗不顯示 0.00
+clock[0] += 30
+assert S.start_speedtest({"role": "admin"})["started"] is False and len(tries) == 1   # 連按不重測
+clock[0] += 31
+S.measure_bandwidth = lambda: (300.0, 200.0)
+r = S.start_speedtest({"role": "admin"})
+assert r["started"] is True and r["bandwidth"]["down"] == "300.00 Mbps", r
 assert S.SPEEDTEST_STATE["running"] is False
+""")
+
+
+def test_speedtest_endpoint_is_admin_only():
+    run("""
+from fastapi import HTTPException
+from app.utils import require_admin
+from app.routers.system import router
+route = next(r for r in router.routes if getattr(r, "path", "") == "/api/system/speedtest")
+assert "POST" in route.methods
+assert any(d.call is require_admin for d in route.dependant.dependencies), "只有管理員能觸發測速"
+try:
+    require_admin({"role": "Member"})
+    raise AssertionError("member allowed")
+except HTTPException as e:
+    assert e.status_code == 403
 """)
 
 
