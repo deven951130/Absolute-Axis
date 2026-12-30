@@ -1,7 +1,7 @@
 """密碼庫：加密與解密都在瀏覽器，伺服器只存密文，也收不到主密碼。"""
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 
@@ -72,13 +72,18 @@ def save(req: VaultSave, user: dict = Depends(require_feature("vault"))):
 
 class ResetRequest(BaseModel):
     confirm: str
+    password: str = Field("", max_length=1000)
+    code: str = Field("", max_length=40)
 
 
 @router.post("/reset")
-def reset(req: ResetRequest, user: dict = Depends(require_feature("vault"))):
-    """忘記主密碼時整個清空。內容無法復原，所以要求輸入固定文字。"""
+def reset(req: ResetRequest, request: Request, user: dict = Depends(require_feature("vault"))):
+    """忘記主密碼時整個清空。內容無法復原，所以要輸入固定文字，再確認一次網站密碼（開了兩步驟驗證再加驗證碼）：
+    只偷到登入憑證的人不能把密碼庫毀掉。"""
     if req.confirm != "清空密碼庫":
         raise HTTPException(status_code=400, detail="請輸入「清空密碼庫」確認")
+    from app.routers.security import reconfirm
+    reconfirm(user, req.password, req.code, request)
     db = SessionLocal()
     try:
         db.query(VaultBlob).filter(VaultBlob.username == user["username"]).delete()

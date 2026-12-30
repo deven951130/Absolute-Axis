@@ -383,6 +383,8 @@ def rename_owner(old: str, new: str) -> None:
     src, dst = os.path.join(utils.NAS_ROOT, ".trash", old), os.path.join(utils.NAS_ROOT, ".trash", new)
     if os.path.isdir(src) and not os.path.exists(dst):
         os.rename(src, dst)
+    from app import snapshots      # snapshots 也 import storage，放這裡避免循環
+    snapshots.rename_owner(old, new)
 
 
 def delete_owner(name: str) -> None:
@@ -403,6 +405,8 @@ def delete_owner(name: str) -> None:
         db.commit()
     finally:
         db.close()
+    from app import snapshots
+    snapshots.forget_owner(name)
 
 
 # ----------------- 縮圖 -----------------

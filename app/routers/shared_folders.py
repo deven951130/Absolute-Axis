@@ -7,7 +7,7 @@ import secrets
 import shutil
 import threading
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app import fileindex, shared, storage, utils, writeguard
@@ -206,10 +206,16 @@ def webdav_switch(req: Switch, user: dict = Depends(require_admin)):
 class PasswordRequest(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     read_only: bool = True
+    password: str = Field("", max_length=1000)
+    code: str = Field("", max_length=40)
 
 
 @router.post("/webdav/passwords")
-def create_password(req: PasswordRequest, user: dict = Depends(require_feature("webdav"))):
+def create_password(req: PasswordRequest, request: Request, user: dict = Depends(require_feature("webdav"))):
+    """連線密碼不會過期、不用兩步驟驗證，所以建立前要再確認網站密碼（開了兩步驟驗證再加驗證碼），
+    只偷到登入憑證的人換不到長期的 WebDAV 權限。"""
+    from app.routers.security import reconfirm
+    reconfirm(user, req.password, req.code, request)
     token = secrets.token_urlsafe(20)
     db = SessionLocal()
     try:

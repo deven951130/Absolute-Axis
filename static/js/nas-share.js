@@ -40,15 +40,16 @@ nasTab({ key: 'dav', label: '網路磁碟', feature: 'webdav', async load() {
     const admin = Suite.admin(), url = `${location.origin}/dav/`;
     const add = () => {
         const name = sxInput('', { required: true, maxlength: '60', placeholder: '例如：書房筆電' }), mode = cxSelect([['1', '只能讀取'], ['', '可以讀寫']], '1'), msg = h('p', { class: 'vt-note', role: 'alert' });
+        const site = sxInput('', { type: 'password', required: true, autocomplete: 'current-password' }), otp = sxInput('', { autocomplete: 'one-time-code', maxlength: '40', placeholder: '沒開兩步驟驗證就留空' });
         const dlg = cxDialog('新增連線密碼', h('form', { class: 'cd-form', onsubmit: async (e) => {
             e.preventDefault();
             try {
-                const { password } = await cloudApi('/api/shared/webdav/passwords', { name: name.value.trim(), read_only: !!mode.value });
+                const { password } = await cloudApi('/api/shared/webdav/passwords', { name: name.value.trim(), read_only: !!mode.value, password: site.value, code: otp.value.trim() });
                 dlg.close();
                 await Suite.reload();
                 cxDialog('連線密碼（只顯示這一次）', h('div', { class: 'cx-usage' }, h('pre', { class: 'sx-log', text: password }), h('p', { class: 'w-muted', text: '帳號用你的登入帳號。遺失時刪掉重建即可，不影響網站密碼。' })), cxBtn('複製', () => copyText(password, '已複製'), 'btn-primary'));
             } catch (err) { msg.textContent = err.message; }
-        } }, cxField('用在哪個裝置', name), cxField('權限', mode), msg, h('button', { type: 'submit', class: 'btn btn-primary', text: '建立' })));
+        } }, cxField('用在哪個裝置', name), cxField('權限', mode), cxField('網站密碼（再確認一次）', site), cxField('驗證碼或復原碼', otp), msg, h('button', { type: 'submit', class: 'btn btn-primary', text: '建立' })));
     };
     return [sxCard('WebDAV 網路磁碟', sxPill(d.enabled ? '已開啟' : '已關閉', d.enabled ? 'ok' : 'info'),
         admin ? h('div', { class: 'sx-line' }, h('span', {}, '開啟 WebDAV', h('small', { text: '關閉時，所有連線密碼立刻失效' })), sxSwitch('開啟 WebDAV', d.enabled, (on) => Suite.act(() => cloudApi('/api/shared/webdav', { on }), on ? '已開啟' : '已關閉'))) : null,

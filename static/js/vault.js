@@ -114,9 +114,22 @@ const Vault = {
             try { await (fresh ? this.setMaster(pw.value, [], 0) : this.unlock(pw.value)); pw.value = pw2.value = ''; Suite.reload(); } catch (err) { note.textContent = err.message; go.disabled = false; pw.select(); }
         } }, h('p', { class: 'w-muted', text: fresh ? '主密碼至少 10 個字，建議用幾個不相關的詞組成。伺服器不會收到它，忘記就無法復原，請另外抄下來保管。' : '內容在瀏覽器裡解密，伺服器只存加密後的資料。' }),
         cxField('主密碼', box), fresh ? cxField('再輸入一次', box2) : null, go, note,
-        fresh ? null : cxBtn('忘記主密碼…', async () => {
-            const t = await axisAsk({ title: '清空密碼庫？', message: '忘記主密碼就無法解開，只能清空重來。所有帳密、筆記與驗證碼都會永久刪除。確定的話請輸入「清空密碼庫」。', ok: '永久清空', danger: true, input: '', placeholder: '清空密碼庫' });
-            if (t !== null) Suite.act(() => cloudApi('/api/vault/reset', { confirm: t.trim() }), '已清空密碼庫');
+        fresh ? null : cxBtn('忘記主密碼…', () => {
+            // 清空無法復原：除了輸入固定文字，還要再確認網站密碼（開了兩步驟驗證再加驗證碼）
+            const word = sxInput('', { required: true, placeholder: '清空密碼庫', autocomplete: 'off' });
+            const site = sxInput('', { type: 'password', required: true, autocomplete: 'current-password' });
+            const otp = sxInput('', { autocomplete: 'one-time-code', maxlength: '40', placeholder: '沒開兩步驟驗證就留空' });
+            const msg = h('p', { class: 'vt-note', role: 'alert' });
+            const dlg = cxDialog('清空密碼庫？', h('form', { class: 'cd-form', onsubmit: async (e) => {
+                e.preventDefault();
+                try {
+                    await cloudApi('/api/vault/reset', { confirm: word.value.trim(), password: site.value, code: otp.value.trim() });
+                    dlg.close();
+                    toastText('已清空密碼庫', 'success');
+                    await Suite.reload();
+                } catch (err) { msg.textContent = err.message; }
+            } }, h('p', { class: 'w-muted', text: '忘記主密碼就無法解開，只能清空重來。所有帳密、筆記與驗證碼都會永久刪除。確定的話請輸入「清空密碼庫」，並輸入網站的登入密碼。' }),
+            cxField('輸入「清空密碼庫」', word), cxField('網站密碼', site), cxField('驗證碼或復原碼', otp), msg, h('button', { type: 'submit', class: 'btn btn-danger-solid', text: '永久清空' })));
         })))];
     },
     bar(kind, label) {

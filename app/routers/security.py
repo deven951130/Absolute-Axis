@@ -32,6 +32,18 @@ def confirm(user: dict, password: str, request: Request, code: str = None) -> No
         raise HTTPException(status_code=400, detail="密碼不正確" if code is None else "密碼或驗證碼不正確")
 
 
+def reconfirm(user: dict, password: str, code: str, request: Request) -> None:
+    """做無法復原或會發出長期憑證的事之前再確認一次：網站密碼，開了兩步驟驗證就再加驗證碼。"""
+    if not password:
+        raise HTTPException(status_code=400, detail="請輸入網站密碼")
+    if twofactor.enabled(user["username"]):
+        if not code:
+            raise HTTPException(status_code=400, detail="你開了兩步驟驗證，請一併輸入驗證碼")
+        confirm(user, password, request, code)
+    else:
+        confirm(user, password, request)
+
+
 @router.get("/2fa")
 def status(user: dict = Depends(get_current_user_obj)):
     on = twofactor.enabled(user["username"])

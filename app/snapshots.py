@@ -117,10 +117,38 @@ def remove(name: str):
     shutil.rmtree(os.path.join(folder(), name))
 
 
+def _park(src: str):
+    """把快照裡某個帳號的資料夾改成點開頭的名字：沒有帳號能再進去，快照輪替時一起刪。"""
+    dst = os.path.join(os.path.dirname(src), f".deleted-{os.path.basename(src)}-{time.time_ns()}")
+    os.rename(src, dst)
+
+
+def forget_owner(name: str) -> None:
+    """帳號刪除後，各份快照裡它的資料夾不能讓同名新帳號看到或還原。
+    不直接刪：勒索鎖期間快照要全部保留；改名後等快照輪替時一起清掉。"""
+    for n in names():
+        p = os.path.join(folder(), n, name)
+        if name and not name.startswith(".") and os.path.isdir(p):
+            _park(p)
+
+
+def rename_owner(old: str, new: str) -> None:
+    """帳號改名時，快照裡的資料夾跟著改；新名字已經有資料夾（不該發生）就先移開舊的。"""
+    for n in names():
+        src, dst = os.path.join(folder(), n, old), os.path.join(folder(), n, new)
+        if not old or old.startswith(".") or not os.path.isdir(src):
+            continue
+        if os.path.exists(dst):
+            _park(dst)
+        os.rename(src, dst)
+
+
 def inside(name: str, owner: str, path: str) -> str:
     """快照裡某個帳號的路徑；不能跳到別的帳號或快照外面。"""
     if not NAME.match(name) or name not in names():
         raise SnapshotError("找不到這份快照")
+    if not owner or owner.startswith("."):
+        raise SnapshotError("帳號不正確")
     base = os.path.join(folder(), name, owner)
     if os.path.dirname(os.path.abspath(base)) != os.path.abspath(os.path.join(folder(), name)):
         raise SnapshotError("帳號不正確")

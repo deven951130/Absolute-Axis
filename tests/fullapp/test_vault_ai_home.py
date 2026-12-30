@@ -5,6 +5,7 @@ import time
 import zipfile
 
 import pytest
+from app.routers.auth import _login_failures
 from axkit import client, new_user, put
 
 from app.database import SessionLocal, VaultBlob
@@ -53,8 +54,14 @@ def test_vault_versions_conflict_and_rekey(opened):
     client.put("/api/vault", json=blob(12, rekey=True), headers=ADMIN)
     db.expire_all()
     assert count() == 1
-    assert client.post("/api/vault/reset", json={"confirm": "好"}, headers=ADMIN).status_code == 400
-    assert client.post("/api/vault/reset", json={"confirm": "清空密碼庫"}, headers=ADMIN).status_code == 200
+    assert client.post("/api/vault/reset", json={"confirm": "好", "password": "test-pass-1"}, headers=ADMIN).status_code == 400
+    # 只有登入憑證、沒有網站密碼的人清不掉（品管 12-25 #62 中）
+    assert client.post("/api/vault/reset", json={"confirm": "清空密碼庫"}, headers=ADMIN).status_code == 400
+    assert client.post("/api/vault/reset", json={"confirm": "清空密碼庫", "password": "wrong-pass"}, headers=ADMIN).status_code == 400
+    _login_failures.clear()
+    db.expire_all()
+    assert count() == 1
+    assert client.post("/api/vault/reset", json={"confirm": "清空密碼庫", "password": "test-pass-1"}, headers=ADMIN).status_code == 200
     db.expire_all()
     assert count() == 0
     db.close()
