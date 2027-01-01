@@ -44,18 +44,19 @@ def hub(tmp_path, monkeypatch):
         inst = tmp_path / "apps" / "axis-backup"
         home = tmp_path / "home"
         tasks = {}
+        registered = []
 
         def open(self, root):
             a = load(root / "app" / "axis_backup.pyw")
             monkeypatch.setattr(a, "HOME", self.home)
-            monkeypatch.setattr(a, "register", lambda hours, target, task, start: self.tasks.__setitem__(task, target))
+            monkeypatch.setattr(a, "register", lambda target, task, start: (self.tasks.__setitem__(task, target), self.registered.append(task)))
             monkeypatch.setattr(a, "_schtasks", lambda op, tn, task, *r: (0 if task in self.tasks else 1) if op == "/Query" else (self.tasks.pop(task), 0)[1])
             return a
 
         def background(self):
             return self.open(self.tasks["Axis PC Backup"])
     h = H()
-    h.tasks = {}
+    h.tasks, h.registered = {}, []
     make_package(h.inst, "1.0.0")
     a = h.open(h.inst)
     a.save_config({"code": "x", "folders": ["D:\\a"], "hours": 24, "installed": str(h.inst)})
@@ -79,6 +80,14 @@ def test_background_switches_to_the_updated_version(hub):
     assert new.name.startswith("1.0.1-") and hub.tasks["Axis PC Backup"] == new
     b = hub.background()
     assert b.follow_hub(b.load_config()) is None and not old.exists()
+
+
+def test_schedule_made_by_an_older_version_is_replaced(hub):
+    """1.0.0 換版時會用自己的舊設定（每 24 小時）註冊排程，新版第一次執行要改成每小時。"""
+    a = hub.background()
+    for expected in (1, 0):
+        hub.registered.clear()
+        assert a.follow_hub(a.load_config()) is None and len(hub.registered) == expected
 
 
 def test_half_finished_update_keeps_the_old_version(hub):
