@@ -21,6 +21,7 @@ const ROUTE_MAP = {
     '/virtal': 'virtual',  // 舊網址拼錯；伺服器會轉址，這裡接住瀏覽器的上一頁紀錄
     '/iot': 'smart',
     '/axcloud': 'cloud',
+    '/pc-backup': 'pc-backup',
     '/nas': 'nas-mgnt',
     '/axai': 'assistant',
     '/livedata': 'metrics',
@@ -39,6 +40,7 @@ const VIEW_TO_ROUTE = {
     'virtual': '/virtual',
     'smart': '/iot',
     'cloud': '/axcloud',
+    'pc-backup': '/pc-backup',
     'nas-mgnt': '/nas',
     'ai': '/axai',
     'assistant': '/axai',
@@ -174,6 +176,7 @@ function switchView(v, pushHistory = true) {
     if (v === 'gigs') { if (typeof loadGigs === 'function') loadGigs(); }
     if (v === 'opensource') { if (typeof loadGitHubRepos === 'function') loadGitHubRepos(); }
     if (v === 'feedback') { if (typeof loadFeedbacks === 'function') loadFeedbacks(); }
+    if (v === 'pc-backup') { if (typeof loadPcBackup === 'function') loadPcBackup(); }
     if (v === 'goals') { if (typeof loadGoals === 'function') loadGoals(); }
     if (v === 'assistant') { if (typeof loadAssistant === 'function') loadAssistant(); }
 

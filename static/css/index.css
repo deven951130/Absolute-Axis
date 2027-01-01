@@ -2573,3 +2573,70 @@ label.ios-row { cursor: pointer; }
 .ai-actions { margin: 0 0 10px; padding-left: 18px; }
 .ai-actions li { margin: 3px 0; }
 .ai-action-btns { display: flex; gap: 8px; }
+
+/* ---------- 電腦備份（pc-backup.html／pc-backup.js） ---------- */
+#view-pc-backup a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+#pcb-code { margin-bottom: 20px; }
+#pcb-files { margin-top: 20px; scroll-margin-top: 20px; }
+.pcb-ico { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pcb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 20px; }
+.pcb-card { --tone: var(--text-muted); gap: 18px; padding: 22px; border-radius: var(--radius); }
+.pcb-card.ok { --tone: var(--success-color); }
+.pcb-card.warn { --tone: var(--warning-color); }
+.pcb-card.bad { --tone: var(--danger-color); }
+.pcb-card.info { --tone: var(--accent-color); }
+.pcb-card.open { border-color: var(--accent-color); }
+.pcb-top { display: flex; align-items: center; gap: 14px; }
+.pcb-badge { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 30%, transparent); }
+.pcb-badge svg { width: 28px; height: 28px; }
+.pcb-who { min-width: 0; }
+.pcb-who h3 { font-family: var(--font-serif); font-size: 20px; font-weight: 600; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.pcb-state { display: flex; align-items: center; gap: 7px; margin-top: 3px; font-size: 13px; font-weight: 600; color: var(--tone); }
+.pcb-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pcb-card.info .pcb-state::before { animation: pcb-pulse 1.4s ease-in-out infinite; }
+@keyframes pcb-pulse { 50% { opacity: 0.25; } }
+.pcb-facts { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px; margin: 0; padding: 14px 0; border-block: 1px solid var(--border-color); }
+.pcb-facts div { min-width: 0; }
+.pcb-facts dt { font-size: 12px; color: var(--text-muted); }
+.pcb-facts dd { margin: 3px 0 0; font-family: var(--font-num); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.pcb-note { padding: 11px 14px; border-radius: 14px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; background: color-mix(in srgb, var(--tone) 13%, transparent); }
+.pcb-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+.pcb-quiet { min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.pcb-quiet:hover { color: var(--danger-color); }
+
+/* 引導：還沒有電腦時，以及剛產生連線碼時 */
+.pcb-guide { gap: 20px; padding: 26px; border-radius: var(--radius); }
+.pcb-guide h3 { font-family: var(--font-serif); font-size: 21px; font-weight: 600; letter-spacing: 0.02em; }
+.pcb-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: pcb; }
+.pcb-steps li { counter-increment: pcb; padding: 16px; border-radius: 18px; background: var(--surface-2); font-size: 13px; line-height: 1.6; color: var(--text-muted); }
+.pcb-steps li::before { content: counter(pcb); display: grid; place-items: center; width: 28px; height: 28px; margin-bottom: 10px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-color); font-family: var(--font-num); font-size: 14px; font-weight: 700; }
+.pcb-steps strong { display: block; margin-bottom: 2px; font-size: 15px; color: var(--text-main); }
+.pcb-key { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--fill-2); }
+.pcb-key input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text-main); font-family: var(--font-mono); font-size: 13px; text-overflow: ellipsis; }
+.pcb-key:focus-within { box-shadow: 0 0 0 2px var(--accent-color); }
+
+/* 檔案瀏覽 */
+.pcb-browser { gap: 0; padding: 0; overflow: hidden; border-radius: var(--radius); }
+.pcb-bar { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 20px; border-bottom: 1px solid var(--border-color); }
+.pcb-crumbs { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.pcb-crumbs button { max-width: 100%; padding: 4px 6px; border: 0; border-radius: 8px; background: none; color: var(--accent-color); font: inherit; font-size: 14px; overflow-wrap: anywhere; text-align: left; cursor: pointer; }
+.pcb-crumbs button:hover { background: var(--fill-2); }
+.pcb-crumbs button:last-of-type { color: var(--text-main); font-weight: 600; }
+.pcb-crumbs span { color: var(--text-muted); font-size: 13px; }
+.pcb-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 84px 130px; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 20px; border: 0; background: none; color: var(--text-main); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color 0.15s; }
+.pcb-row + .pcb-row { border-top: 1px solid var(--border-color); }
+.pcb-row:hover { background: var(--fill-2); }
+.pcb-row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -3px; }
+.pcb-row .pcb-type { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--fill-2); color: var(--text-muted); }
+.pcb-row .pcb-type.dir { background: var(--accent-soft); color: var(--accent-color); }
+.pcb-row .pcb-type svg { width: 18px; height: 18px; }
+.pcb-row .pcb-name { overflow-wrap: anywhere; }
+.pcb-row .num { font-size: 13px; color: var(--text-muted); text-align: right; }
+@media (max-width: 700px) {
+    .pcb-steps { grid-template-columns: minmax(0, 1fr); }
+    .pcb-guide { padding: 20px; }
+    .pcb-row { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 8px 16px; }
+    .pcb-row .pcb-date { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pcb-card.info .pcb-state::before { animation: none; } }

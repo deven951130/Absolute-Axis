@@ -40,6 +40,22 @@ class MCPowerDaily(Base):
     paused_min = Column(Integer, default=0)
     stopped_min = Column(Integer, default=0)
 
+class PcBackupDevice(Base):
+    """要備份到 Axis 的電腦（docs/specs/pc-backup.md）。"""
+    __tablename__ = "pc_backup_devices"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, index=True, nullable=False)   # 用編號不用名稱：改名後備份仍是同一個人的
+    name = Column(String, nullable=False)
+    folder = Column(String, unique=True, nullable=False)    # NAS_ROOT/.pc-backup/<folder>
+    key_hash = Column(String, unique=True, nullable=True)   # 連線碼的 SHA-256；None＝已停用
+    status = Column(String, nullable=True)                  # running / ok / partial / error；None＝還沒備份過
+    message = Column(String, nullable=True)
+    files = Column(Integer, default=0)
+    bytes = Column(Integer, default=0)
+    last_seen = Column(DateTime, nullable=True)
+    last_ok = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 class FileStar(Base):
     __tablename__ = "file_stars"
     id = Column(Integer, primary_key=True, index=True)
