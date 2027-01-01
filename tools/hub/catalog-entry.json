@@ -1,0 +1,22 @@
+{
+  "id": "axis-backup",
+  "name": "Axis 電腦備份",
+  "type": "tool",
+  "category": "備份工具",
+  "description": "選好資料夾，就會自動備份到你的 Absolute Axis。只傳有變的檔案，斷線會接著傳；電腦上刪掉的檔案，備份會留著。需要先在 Axis 的「電腦備份」頁取得連線碼。",
+  "tags": ["自動備份", "私有雲"],
+  "developer": "Oneiroverse",
+  "repository": "deven951130/Absolute-Axis",
+  "executable": "python/pythonw.exe",
+  "launch_arguments": ["app/axis_backup.pyw"],
+  "min_os_version": "10.0.19041",
+  "visuals": {
+    "icon": "https://oneihub.absoluteaxis.dpdns.org/assets/apps/axis-backup/icon.png",
+    "banner": "https://oneihub.absoluteaxis.dpdns.org/assets/apps/axis-backup/banner.webp",
+    "screenshots": ["https://oneihub.absoluteaxis.dpdns.org/assets/apps/axis-backup/shot-1.webp"]
+  },
+  "community": {
+    "website": "https://absoluteaxis.dpdns.org/",
+    "github": "https://github.com/deven951130/Absolute-Axis"
+  }
+}

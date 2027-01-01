@@ -8,6 +8,7 @@ from app.naming import USERNAME_RULE, valid_username
 from app.utils import get_current_user_obj, get_password_hash, log_event
 from app.config import NAS_ROOT, QUOTA_PER_USER
 from app.database import get_db, User, FileStar, FileShare
+from app.pc_backup import delete_user_devices
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -87,6 +88,8 @@ def delete_user(username: str, user: dict = Depends(get_current_user_obj), db: S
     db.query(FileStar).filter(FileStar.username == username).delete()
     db.query(FileShare).filter((FileShare.owner == username) | (FileShare.target == username)).delete()
     
+    delete_user_devices(db, target_user.id)  # 電腦備份（含檔案）
+
     # 2. 刪除資料庫 User 紀錄
     db.delete(target_user)
     db.commit()

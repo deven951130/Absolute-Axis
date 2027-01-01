@@ -10,6 +10,7 @@ from app.config import BASE_PATH, ALLOWED_ORIGINS
 from app.database import engine, Base
 from app.utils import init_db_user
 from app.routers import auth, admin, user, system, docker, nas, proxmox, minecraft, smart_home, vm_user, gigs, feedback, github_repos, devicehub, goals, assistant, deploy
+from app.routers import pc_backup
 
 # 不對外提供 API 文件頁與 openapi.json（安全性修正：不公開完整 API 清單）
 app = FastAPI(title="Absolute Axis Server", docs_url=None, redoc_url=None, openapi_url=None)
@@ -98,6 +99,7 @@ app.include_router(user.router)
 app.include_router(system.router)
 app.include_router(docker.router)
 app.include_router(nas.router)
+app.include_router(pc_backup.router)
 app.include_router(proxmox.router)
 app.include_router(minecraft.router)
 app.include_router(smart_home.router)
@@ -123,6 +125,7 @@ import time as _time
 @app.get("/virtual")
 @app.get("/iot")
 @app.get("/axcloud")
+@app.get("/pc-backup")
 @app.get("/nas")
 @app.get("/axai")
 @app.get("/livedata")
