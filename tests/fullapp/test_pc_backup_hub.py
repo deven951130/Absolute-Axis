@@ -164,8 +164,8 @@ def test_release_then_update_only_touches_this_app(release):
     assert (release.html / "catalog.json").read_bytes() == before and not list((release.html / "downloads").iterdir())
     code, apps = release("1.0.0")
     assert code == 0 and apps[0] == release.other and apps[1]["release"]["delta"]["url"].endswith("/downloads/delta/axis-backup-1.0.0.json")
-    code, apps = release("1.0.1", name="不會覆蓋線上的名稱")
-    assert code == 0 and apps[0] == release.other and apps[1]["name"] == "備份"
+    code, apps = release("1.0.1", name="新名稱")
+    assert code == 0 and apps[0] == release.other and apps[1]["name"] == "新名稱"
     assert apps[1]["release"]["version"] == "1.0.1" and [n["title"] for n in apps[1]["news"]] == ["1.0.1", "1.0.0"]
     assert len((release.html / "downloads" / "sha256sums.txt").read_text().splitlines()) == 2
 

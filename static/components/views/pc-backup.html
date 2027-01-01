@@ -2,14 +2,13 @@
 <div id="view-pc-backup" class="view-section">
     <div class="page-wrap wide">
         <div class="page-head">
-            <p class="w-muted page-sub page-lead">自動備份電腦上指定的資料夾，和私有雲的檔案分開存放。<span id="pcb-free"></span></p>
+            <p class="w-muted page-sub page-lead">自動備份電腦上指定的資料夾。和私有雲的檔案分開存放，共用你的雲端容量。</p>
             <div class="goals-head-actions">
                 <button type="button" class="round-btn sm" aria-label="重新整理" onclick="loadPcBackup()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"></path><path d="M20 5v6h-6"></path></svg></button>
-                <a class="btn btn-outline btn-sm" href="/static/agent/axis_backup.pyw" download>下載備份程式</a>
-                <button type="button" class="btn btn-primary btn-sm" onclick="pcbAdd()">新增電腦</button>
+                <a class="btn btn-primary btn-sm" href="/static/agent/axis_backup.pyw" download>下載備份程式</a>
             </div>
         </div>
-        <div id="pcb-code" hidden></div>
+        <div id="pcb-quota" class="pcb-quota" hidden></div>
         <div id="pcb-list"><div class="skel-set" role="status"><span class="sr-only">載入中</span><div class="skel-card" aria-hidden="true"><i class="skel w50"></i><i class="skel w80"></i></div></div></div>
         <section id="pcb-files" hidden aria-label="備份的檔案"></section>
     </div>

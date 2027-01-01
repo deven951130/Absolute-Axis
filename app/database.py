@@ -46,8 +46,9 @@ class PcBackupDevice(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, index=True, nullable=False)   # 用編號不用名稱：改名後備份仍是同一個人的
     name = Column(String, nullable=False)
+    machine = Column(String, nullable=True)                 # 備份程式隨機產生的代碼，用來分辨同名的電腦
     folder = Column(String, unique=True, nullable=False)    # NAS_ROOT/.pc-backup/<folder>
-    key_hash = Column(String, unique=True, nullable=True)   # 連線碼的 SHA-256；None＝已停用
+    key_hash = Column(String, unique=True, nullable=True)   # 這台電腦專用金鑰的 SHA-256；None＝已登出或停用
     status = Column(String, nullable=True)                  # running / ok / partial / error；None＝還沒備份過
     message = Column(String, nullable=True)
     files = Column(Integer, default=0)

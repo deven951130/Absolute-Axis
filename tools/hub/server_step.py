@@ -45,8 +45,7 @@ def merged():
     else:
         if old.get("release") and key(ver) <= key(old["release"]["version"]):
             sys.exit(f"線上已經是 {old['release']['version']}，要發更新請先把 VERSION 改大")
-        old["release"] = new["release"]
-        old["news"] = new["news"] + old.get("news", [])
+        old.update({**new, "news": new["news"] + old.get("news", [])})      # 簡介與圖片以 repo 裡的為準
     return raw, cat, old is None
 
 
@@ -56,7 +55,7 @@ target = html / "downloads" / name
 if target.exists() and sha(target) != pkg["sha256"]:
     sys.exit(f"{name} 已經存在而且內容不同。發過的檔案不能換內容，請把 VERSION 改大")
 raw, cat, first = merged()
-assets = sorted((inbox / "assets").iterdir()) if first else []
+assets = sorted((inbox / "assets").iterdir()) 
 for a in assets:
     t = html / "assets" / "apps" / app / a.name
     if t.exists() and sha(t) != sha(a):

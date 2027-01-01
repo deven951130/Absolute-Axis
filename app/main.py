@@ -28,6 +28,15 @@ async def security_headers(request, call_next):
 # Initialize Database Tables
 Base.metadata.create_all(bind=engine)
 
+# 2027-01-02 前建立的 pc_backup_devices 沒有 machine 欄位
+try:
+    with engine.connect() as conn:
+        if "machine" not in [row[1] for row in conn.execute(text("PRAGMA table_info(pc_backup_devices);")).fetchall()]:
+            conn.execute(text("ALTER TABLE pc_backup_devices ADD COLUMN machine VARCHAR;"))
+            conn.commit()
+except Exception as e:
+    print(f"Database migration error: {e}")
+
 # 自動升級資料庫欄位 (為 gigs 資料表在舊庫中新增 reject_reason 欄位)
 try:
     with engine.begin() as conn:

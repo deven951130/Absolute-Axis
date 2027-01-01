@@ -7,6 +7,7 @@ from app.naming import USERNAME_RULE, valid_username
 from app.utils import get_current_user_obj, get_password_hash, log_event
 from app.config import NAS_ROOT
 from app.database import get_db, User
+from app.pc_backup import sign_out_all
 
 router = APIRouter(prefix="/api/user", tags=["user"])
 
@@ -41,6 +42,7 @@ def update_profile(req: ProfileUpdate, user: dict = Depends(get_current_user_obj
 
     if req.new_pass: 
         user_obj.password_hash = get_password_hash(req.new_pass)
+        sign_out_all(db, user_obj.id)
         
     if req.avatar is not None: 
         user_obj.avatar = req.avatar

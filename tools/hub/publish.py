@@ -20,7 +20,7 @@ from pathlib import Path
 import build
 
 HERE = Path(__file__).resolve().parent
-AXIS = "https://absoluteaxis.dpdns.org/api/pc-backup/agent/me"
+AXIS = "https://absoluteaxis.dpdns.org/api/pc-backup/agent/login"
 HUB = "https://oneihub.absoluteaxis.dpdns.org"
 
 
@@ -60,9 +60,9 @@ def main() -> None:
     ap.add_argument("--root", default="~/oneihub")
     a = ap.parse_args()
 
-    status, _ = fetch(AXIS)     # 沒有連線碼時應該回 401；404 表示網站還沒有電腦備份功能，裝了也連不上
-    ready = status == 401
-    print("Axis 網站的電腦備份功能：" + ("已上線" if ready else f"還沒上線（回應 {status}）"))
+    status, _ = fetch(AXIS)     # 只接受 POST，所以應該回 405；404 表示網站還沒有備份登入功能，裝了也不能用
+    ready = status == 405
+    print("Axis 網站的備份登入功能：" + ("已上線" if ready else f"還沒上線（回應 {status}）"))
     if a.go and not ready:
         sys.exit("先讓 Axis 網站上線再發佈，不然裝了也不能用")
 

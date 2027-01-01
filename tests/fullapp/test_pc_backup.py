@@ -46,14 +46,18 @@ def no_reserve(monkeypatch):
     monkeypatch.setattr(store, "RESERVE", 0)
 
 
+def sign_in(user, password="test-pass-1", computer="書房桌機", machine="a" * 32):
+    return client.post("/api/pc-backup/agent/login", json={"username": user, "password": password, "computer": computer, "machine": machine}).json()
+
+
 @pytest.fixture
 def pc(base_url, tmp_path, monkeypatch):
     """一台已配對的電腦：agent＝備份程式，src＝要備份的資料夾。"""
     agent = _load()
     monkeypatch.setattr(agent, "HOME", tmp_path / "home")
     monkeypatch.setattr(agent, "RETRY_WAIT", ())
-    name, hd = new_user("Administrator")
-    dev = client.post("/api/pc-backup/devices", json={"name": "書房桌機"}, headers=hd).json()
+    name, hd = new_user()
+    dev = sign_in(name)
     src = tmp_path / "src"
     src.mkdir()
 
@@ -151,7 +155,7 @@ def test_backup_is_separate_from_private_cloud(pc):
     (pc.src / "pc.txt").write_bytes(b"x" * 500)
     pc.run()
     r = client.get("/api/nas/list", headers=pc.hd).json()
-    assert [f["name"] for f in r["files"]] == ["cloud.txt"] and r["quota_used"] == 1
+    assert [f["name"] for f in r["files"]] == ["cloud.txt"] and r["quota_used"] == 501      # 分開存放，但共用配額
     assert client.get("/api/nas/list?path=../.pc-backup", headers=pc.hd).status_code >= 400
 
 
@@ -178,35 +182,37 @@ def test_key_only_works_for_upload_and_login_token_is_not_a_key(pc):
         assert client.get(path, headers=key).status_code == 401
     assert client.get("/api/pc-backup/agent/me", headers=pc.hd).status_code == 401
     assert client.get("/api/pc-backup/agent/me").status_code == 401
-    assert client.get("/api/pc-backup/agent/me", headers=key).json() == {"name": "書房桌機"}
+    assert client.get("/api/pc-backup/agent/me", headers=key).json() == {
+        "name": "書房桌機", "username": pc.user, "quota_total": 10 * 2 ** 20, "quota_left": 10 * 2 ** 20}
     db = SessionLocal()
     assert pc.key not in str(vars(db.get(PcBackupDevice, pc.dev["id"])))
     db.close()
 
 
-def test_members_and_other_admins_cannot_see_it(pc):
-    _, member = new_user()
-    _, other = new_user("Administrator")
-    assert client.get("/api/pc-backup", headers=member).status_code == 403
-    assert client.post("/api/pc-backup/devices", json={"name": "x"}, headers=member).status_code == 403
-    assert client.get("/api/pc-backup", headers=other).json()["devices"] == []
-    assert client.get(f"/api/pc-backup/devices/{pc.dev['id']}/files", headers=other).status_code == 404
-    assert client.post(f"/api/pc-backup/devices/{pc.dev['id']}/disable", headers=other).status_code == 404
+def test_nobody_else_can_see_or_delete_it(pc):
+    url = f"/api/pc-backup/devices/{pc.dev['id']}"
+    assert client.get("/api/pc-backup").status_code == 401
+    for role in ("Member", "Administrator"):
+        _, other = new_user(role)
+        assert client.get("/api/pc-backup", headers=other).json()["devices"] == []
+        assert client.get(f"{url}/files", headers=other).status_code == 404
+        assert client.post(f"{url}/disable", headers=other).status_code == 404
+        assert client.delete(url, headers=other).status_code == 404
+        assert client.delete(f"{url}/files", params={"path": "C"}, headers=other).status_code == 404
 
 
 def test_disable_stops_uploads_but_keeps_files(pc):
     (pc.src / "a").write_bytes(b"1")
     pc.run()
     client.post(f"/api/pc-backup/devices/{pc.dev['id']}/disable", headers=pc.hd)
-    with pytest.raises(pc.agent.Stop, match="停用"):
+    with pytest.raises(pc.agent.Stop, match="重新登入"):
         pc.run()
     assert pc.stored("a").exists() and pc.status()["enabled"] is False
 
 
-@pytest.mark.parametrize("change", [{"role": "Member"}, {"status": "Rejected"}])
-def test_key_dies_when_owner_loses_access(pc, change):
+def test_key_dies_when_owner_loses_access(pc):
     db = SessionLocal()
-    db.query(User).filter(User.username == pc.user).update(change)
+    db.query(User).filter(User.username == pc.user).update({"status": "Rejected"})
     db.commit()
     db.close()
     assert _send(pc.key, "C/a", b"1").status_code == 401
@@ -304,3 +310,131 @@ def _free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+# ----------------- 登入與配額 -----------------
+def _user(name, **change):
+    db = SessionLocal()
+    db.query(User).filter(User.username == name).update(change)
+    db.commit()
+    db.close()
+
+
+def test_agent_login_stores_a_key_not_the_password(pc, base_url, monkeypatch):
+    a = pc.agent
+    monkeypatch.setattr(a.platform, "node", lambda: "客廳筆電")
+    code = a.login(base_url, pc.user, "test-pass-1")
+    assert a.Server(code).call("GET", "me")[1]["name"] == "客廳筆電"
+    assert "test-pass-1" not in code and [d["name"] for d in client.get("/api/pc-backup", headers=pc.hd).json()["devices"]] == ["書房桌機", "客廳筆電"]
+    with pytest.raises(a.Stop, match="帳號或密碼不正確"):
+        a.login(base_url, pc.user, "wrong")
+    with pytest.raises(a.Stop, match="沒有加密"):
+        a.login("http://axis.example.com", pc.user, "test-pass-1")
+    a.Server(code).call("POST", "logout")
+    with pytest.raises(a.Stop, match="重新登入"):
+        a.Server(code).call("GET", "me")
+
+
+def test_login_follows_the_site_rules(pc, base_url):
+    name, _ = new_user()
+    _user(name, status="Pending")
+    with pytest.raises(pc.agent.Stop, match="審核"):
+        pc.agent.login(base_url, name, "test-pass-1")
+    victim, _ = new_user()
+    from app.routers import auth
+    try:
+        for _i in range(5):
+            assert client.post("/api/pc-backup/agent/login", json={"username": victim, "password": "x", "computer": "a", "machine": "a" * 32}).status_code == 401
+        assert client.post("/api/auth/login", json={"username": victim, "password": "test-pass-1"}).status_code == 429     # 兩個入口共用鎖定
+        with pytest.raises(pc.agent.Stop, match="次數過多"):
+            pc.agent.login(base_url, victim, "test-pass-1")
+    finally:
+        auth._login_failures.clear()
+
+
+def test_same_computer_signing_in_again_keeps_its_backup(pc):
+    assert _send(pc.key, "C/a", b"1").status_code == 200
+    again = sign_in(pc.user)
+    assert again["id"] == pc.dev["id"] and again["key"] != pc.key
+    assert _send(pc.key, "C/b", b"1").status_code == 401 and _send(again["key"], "C/b", b"1").status_code == 200
+    twin = sign_in(pc.user, machine="b" * 32)       # 另一台同名的電腦：不能共用備份，也不能把原本那台登出
+    assert twin["id"] != pc.dev["id"] and twin["name"] == "書房桌機（2）"
+    assert _send(twin["key"], "C/c", b"1").status_code == 200 and _send(again["key"], "C/d", b"1").status_code == 200
+    other, _ = new_user()
+    assert sign_in(other)["id"] != pc.dev["id"]
+
+
+@pytest.mark.parametrize("by_admin", [False, True])
+def test_changing_password_signs_every_computer_out(pc, by_admin):
+    twin = sign_in(pc.user, machine="b" * 32)
+    other, _ = new_user()
+    safe = sign_in(other)
+    if by_admin:
+        r = client.post("/api/admin/update_user", json={"target_user": pc.user, "new_pass": "new-pass-2"}, headers=new_user("Administrator")[1])
+    else:
+        client.post("/api/user/update_profile", json={"avatar": ""}, headers=pc.hd)
+        assert _send(pc.key, "C/a", b"1").status_code == 200        # 沒改密碼不受影響
+        r = client.post("/api/user/update_profile", json={"new_pass": "new-pass-2"}, headers=pc.hd)
+    assert r.status_code == 200
+    assert _send(pc.key, "C/b", b"1").status_code == 401 and _send(twin["key"], "C/b", b"1").status_code == 401
+    assert _send(safe["key"], "C/b", b"1").status_code == 200
+    assert sign_in(pc.user, "new-pass-2")["id"] == pc.dev["id"]
+
+
+def test_two_step_code_is_asked_for_and_checked_by_the_site_login(pc, base_url, monkeypatch):
+    """兩步驟驗證還在審核中的 PR #65；這裡照它的回應格式模擬，確認備份程式會接上而不是繞過。"""
+    from fastapi import HTTPException
+    from app.routers import auth
+    real = auth.login
+
+    def with_otp(req, request, db):
+        result = real(req, request, db)
+        if req.otp != "123456":
+            raise HTTPException(status_code=401, detail="OTP_INVALID" if req.otp else "OTP_REQUIRED")
+        return result
+    monkeypatch.setattr(auth, "login", with_otp)
+    a = pc.agent
+    for otp, said in (("", "請輸入"), ("000000", "不正確")):
+        with pytest.raises(a.NeedCode, match=said):
+            a.login(base_url, pc.user, "test-pass-1", otp)
+    assert a.Server(a.login(base_url, pc.user, "test-pass-1", " 123456 ")).call("GET", "me")[0] == 200
+
+
+def test_backup_and_cloud_share_one_quota(pc):
+    _user(pc.user, quota_bytes=1000)
+    put(pc.user, "cloud.bin", b"c" * 300)
+    (pc.src / "a-big.bin").write_bytes(b"x" * 800)
+    (pc.src / "b.bin").write_bytes(b"x" * 600)
+    r = pc.run()
+    assert r["status"] == "partial" and "雲端容量" in r["message"] and r["uploaded"] == 1
+    assert pc.stored("b.bin").exists() and not pc.stored("a-big.bin").exists()
+    assert client.get("/api/pc-backup", headers=pc.hd).json()["quota_used"] == 900
+    up = lambda n: client.post("/api/nas/upload", files={"file": ("n.bin", b"n" * n)}, headers=pc.hd).status_code
+    assert up(101) == 400 and up(100) == 200        # 私有雲上傳也要扣掉備份
+    # 直接呼叫上傳也擋得住；把既有檔案換成一樣大的內容不算超過
+    assert _send(pc.key, "C/x", b"x" * 200).status_code == 400
+    os.utime(pc.src / "b.bin", ns=(1, 10 ** 18))
+    assert pc.run()["uploaded"] == 1
+
+
+def test_usage_counter_matches_the_disk(pc):
+    for data in (b"a" * 500, b"b" * 200, b"c" * 700):
+        store.usage(pc.folder)
+        (pc.src / "a").write_bytes(data)
+        pc.run()
+        assert store.usage(pc.folder) == store._count(os.path.join(store.ROOT, pc.folder)) == len(data)
+
+
+def test_deleting_backups_frees_quota(pc):
+    (pc.src / "d").mkdir()
+    (pc.src / "d" / "a").write_bytes(b"1" * 50)
+    (pc.src / "b").write_bytes(b"1" * 7)
+    pc.run()
+    url, used = f"/api/pc-backup/devices/{pc.dev['id']}", lambda: client.get("/api/pc-backup", headers=pc.hd).json()["quota_used"]
+    rm = lambda path: client.delete(f"{url}/files", params={"path": path}, headers=pc.hd).status_code
+    assert used() == 57 and rm(pc.remote("d")) == 200 and used() == 7
+    assert rm("") == 422 and rm("../x") == 400 and rm(".parts") == 400 and rm(pc.remote("none")) == 404
+    assert (pc.src / "d" / "a").exists() and pc.stored("b").exists()
+    assert client.delete(url, headers=pc.hd).status_code == 200
+    assert used() == 0 and not os.path.exists(os.path.join(store.ROOT, pc.folder)) and client.get("/api/pc-backup", headers=pc.hd).json()["devices"] == []
+    assert _send(pc.key, "C/a", b"1").status_code == 401
