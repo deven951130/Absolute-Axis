@@ -52,9 +52,10 @@ def stdlib(lib: Path) -> bytes:
             if SKIP_LIB.intersection(rel.parts):
                 continue
             src = p.read_bytes()
+            # marshal 用第 2 版格式：新格式會受執行當下的狀態影響，每次打包結果不一定相同
             code = compile(src, rel.as_posix(), "exec", dont_inherit=True, optimize=0)
             head = importlib.util.MAGIC_NUMBER + (1).to_bytes(4, "little") + importlib.util.source_hash(src)
-            add(zf, rel.with_suffix(".pyc").as_posix(), head + marshal.dumps(code), zipfile.ZIP_STORED)
+            add(zf, rel.with_suffix(".pyc").as_posix(), head + marshal.dumps(code, 2), zipfile.ZIP_STORED)
     return buf.getvalue()
 
 
