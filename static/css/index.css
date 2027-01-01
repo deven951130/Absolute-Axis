@@ -2576,7 +2576,10 @@ label.ios-row { cursor: pointer; }
 
 /* ---------- 電腦備份（pc-backup.html／pc-backup.js） ---------- */
 #view-pc-backup a.btn { text-decoration: none; display: inline-flex; align-items: center; }
-#pcb-code { margin-bottom: 20px; }
+.pcb-quota { margin-bottom: 20px; font-size: 13px; color: var(--text-muted); }
+.pcb-quota .pcb-bar-track { height: 8px; margin-bottom: 8px; border-radius: 4px; overflow: hidden; background: var(--fill-2); }
+.pcb-quota i { display: block; height: 100%; border-radius: 4px; background: var(--accent-color); }
+.pcb-quota.full i { background: var(--danger-color); }
 #pcb-files { margin-top: 20px; scroll-margin-top: 20px; }
 .pcb-ico { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pcb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 20px; }
@@ -2605,16 +2608,13 @@ label.ios-row { cursor: pointer; }
 .pcb-quiet { min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
 .pcb-quiet:hover { color: var(--danger-color); }
 
-/* 引導：還沒有電腦時，以及剛產生連線碼時 */
+/* 引導：還沒有電腦時 */
 .pcb-guide { gap: 20px; padding: 26px; border-radius: var(--radius); }
 .pcb-guide h3 { font-family: var(--font-serif); font-size: 21px; font-weight: 600; letter-spacing: 0.02em; }
 .pcb-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: pcb; }
 .pcb-steps li { counter-increment: pcb; padding: 16px; border-radius: 18px; background: var(--surface-2); font-size: 13px; line-height: 1.6; color: var(--text-muted); }
 .pcb-steps li::before { content: counter(pcb); display: grid; place-items: center; width: 28px; height: 28px; margin-bottom: 10px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-color); font-family: var(--font-num); font-size: 14px; font-weight: 700; }
 .pcb-steps strong { display: block; margin-bottom: 2px; font-size: 15px; color: var(--text-main); }
-.pcb-key { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--fill-2); }
-.pcb-key input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text-main); font-family: var(--font-mono); font-size: 13px; text-overflow: ellipsis; }
-.pcb-key:focus-within { box-shadow: 0 0 0 2px var(--accent-color); }
 
 /* 檔案瀏覽 */
 .pcb-browser { gap: 0; padding: 0; overflow: hidden; border-radius: var(--radius); }
@@ -2625,7 +2625,9 @@ label.ios-row { cursor: pointer; }
 .pcb-crumbs button:last-of-type { color: var(--text-main); font-weight: 600; }
 .pcb-crumbs span { color: var(--text-muted); font-size: 13px; }
 .pcb-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 84px 130px; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 20px; border: 0; background: none; color: var(--text-main); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color 0.15s; }
-.pcb-row + .pcb-row { border-top: 1px solid var(--border-color); }
+.pcb-line { display: flex; align-items: center; }
+.pcb-line .pcb-quiet { flex: none; margin-right: 12px; }
+.pcb-line + .pcb-line { border-top: 1px solid var(--border-color); }
 .pcb-row:hover { background: var(--fill-2); }
 .pcb-row:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -3px; }
 .pcb-row .pcb-type { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--fill-2); color: var(--text-muted); }

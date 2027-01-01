@@ -11,6 +11,7 @@ import http.client
 import ipaddress
 import json
 import os
+import platform
 import shutil
 import ssl
 import stat
@@ -24,8 +25,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 HOME = Path(os.environ.get("AXIS_BACKUP_HOME") or Path.home() / ".axis-backup")
+SITE = "https://absoluteaxis.dpdns.org"
 TASK = "Axis PC Backup"
 CHUNK = 8 * 1024 * 1024
 BATCH = 500
@@ -42,6 +44,10 @@ class Stop(Exception):
 
 class FileProblem(Exception):
     """只有這個檔案備份不了，其他檔案繼續。"""
+
+
+class NeedCode(Stop):
+    """帳號開了兩步驟驗證，要再輸入驗證碼。"""
 
 
 # ----------------- 設定 -----------------
@@ -73,7 +79,7 @@ def log(text: str) -> None:
 
 
 def parse_code(code: str):
-    """連線碼＝<網址>#<金鑰>；回傳 (是否 https, 主機, 埠, 金鑰)。"""
+    """登入後存在設定檔裡的是 <網址>#<這台電腦的金鑰>；回傳 (是否 https, 主機, 埠, 金鑰)。"""
     url, _, key = code.strip().partition("#")
     try:
         u = urlsplit(url)
@@ -81,9 +87,9 @@ def parse_code(code: str):
     except ValueError:
         host = None
     if not host or u.scheme not in ("http", "https") or not key.startswith("axb_"):
-        raise Stop("連線碼不正確，請從 Axis 的「電腦備份」頁重新複製")
+        raise Stop("還沒有登入，或 Axis 網址不正確")
     if u.scheme == "http" and not _private(host):
-        raise Stop("這個網址沒有加密（http）。請用 https 開啟 Axis 後重新產生連線碼")
+        raise Stop("這個網址沒有加密（http），不能用來登入。請改用 https 開頭的網址")
     return u.scheme == "https", host, port, key
 
 
@@ -109,7 +115,7 @@ class Server:
         return http.client.HTTPConnection(self.host, self.port, timeout=120)
 
     def call(self, method: str, path: str, body=b"", headers=None):
-        """回傳 (狀態碼, JSON)。斷線與伺服器暫時錯誤會重試；連線碼無效或空間不足直接停止。"""
+        """回傳 (狀態碼, JSON)。斷線與伺服器暫時錯誤會重試；登入失效或空間不足直接停止。"""
         # 一定要有自訂 User-Agent：Cloudflare 會擋 Python 預設的
         headers = {"Authorization": f"Bearer {self.key}", "User-Agent": f"AxisBackup/{VERSION}", **(headers or {})}
         why = ""
@@ -126,8 +132,14 @@ class Server:
                     data = None
                 if r.status < 500 and r.status != 429 and isinstance(data, dict):
                     if r.status == 401:
-                        raise Stop("連線碼無效或已停用，請在 Axis 的「電腦備份」頁重新產生")
+                        if data.get("detail") == "OTP_REQUIRED":
+                            raise NeedCode("請輸入兩步驟驗證碼")
+                        if data.get("detail") == "OTP_INVALID":
+                            raise NeedCode("驗證碼不正確，請再試一次")
+                        raise Stop("帳號或密碼不正確" if path == "login" else "登入已失效，請打開備份程式重新登入")
                     return r.status, data
+                if r.status == 429 and path == "login":
+                    raise Stop((data or {}).get("detail") or "登入失敗次數過多，請稍後再試")
                 if r.status == 507:
                     raise Stop((data or {}).get("detail") or "伺服器硬碟空間不足")
                 why = f"伺服器回應 {r.status}"
@@ -148,6 +160,40 @@ class Server:
         if self.conn:
             self.conn.close()
         self.conn = None
+
+
+def machine_id() -> str:
+    """這台電腦的隨機代碼：兩台電腦同名時，伺服器靠它分辨。"""
+    p = HOME / "machine"
+    try:
+        value = p.read_text().strip()
+        if len(value) == 32:
+            return value
+    except OSError:
+        pass
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    value = os.urandom(16).hex()
+    p.write_text(value)
+    return value
+
+
+def login(site: str, username: str, password: str, otp: str = "") -> str:
+    """用帳號密碼換這台電腦專用的金鑰，回傳要存進設定檔的 <網址>#<金鑰>。密碼用完就丟，不存檔。"""
+    site = site.strip().rstrip("/")
+    if "://" not in site:
+        site = f"https://{site}"
+    server = Server(f"{site}#axb_")     # 還沒有金鑰；借用同一套網址檢查，沒加密的網址在這裡就會被擋下
+    try:
+        body = {"username": username.strip(), "password": password, "computer": (platform.node() or "Windows 電腦")[:40],
+                "machine": machine_id(), "otp": otp.strip()}
+        status, r = server.call("POST", "login", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    finally:
+        server.close()
+    if status == 404:
+        raise Stop("這個 Axis 還不支援登入備份，請先更新網站")
+    if status != 200:
+        raise Stop(r["detail"] if isinstance(r.get("detail"), str) else f"無法登入（{status}）")
+    return f"{site}#{r['key']}"
 
 
 # ----------------- 掃描 -----------------
@@ -607,6 +653,7 @@ def _theme(tk, ttk, root, px):
                     selectbackground=MINT, selectforeground=ON_MINT)
     button("Primary.TButton", BG, MINT, ON_MINT, font=(FONT, 10, "bold"), pad=(20, 11), disabled=FIELD, active=MINT_HI, focus=MINT_HI)
     button("Ghost.TButton", BG, PANEL, TEXT, pad=(18, 11), disabled=PANEL, active=FIELD, focus=FIELD)
+    button("Login.TButton", PANEL, MINT, ON_MINT, font=(FONT, 10, "bold"), pad=(16, 6), disabled=HOVER, active=MINT_HI, focus=MINT_HI)
     button("Add.TButton", PANEL, FIELD, MINT, pad=(14, 6), active=HOVER, focus=HOVER)
     button("Remove.TButton", PANEL, PANEL, MUTED, pad=(8, 4), active=HOVER, focus=HOVER)
     button("Seg.TRadiobutton", PANEL, FIELD, TEXT, pad=(8, 8), selected=MINT, active=HOVER, focus=HOVER)
@@ -663,16 +710,61 @@ def gui() -> None:
         label(top, title, 11, bold=True).pack(side="left")
         return outer, top
 
-    p, top = panel("連線碼")
-    label(top, "從 Axis 的「電腦備份」頁複製", 9, MUTED).pack(side="right")
-    code = tk.StringVar(value=cfg["code"])
-    ttk.Entry(p, textvariable=code, show="•", style="Field.TEntry", font=(FONT, 10)).pack(fill="x")
+    p, top = panel("Axis 帳號")
+    who = label(top, "", 9, MUTED)
+    who.pack(side="right")
+    form, signed = tk.Frame(p, bg=PANEL), tk.Frame(p, bg=PANEL)
+    code = {"value": cfg["code"]}
+    account, password, otp = tk.StringVar(), tk.StringVar(), tk.StringVar()
+    site = tk.StringVar(value=cfg["code"].partition("#")[0] or SITE)
+
+    def field(text, var, row, column, span=1, **kw):
+        pad = (px(10) if column else 0, 0)
+        title = label(form, text, 9, MUTED)
+        title.grid(row=row, column=column, sticky="w", padx=pad, pady=(px(8) if row else 0, px(3)))
+        e = ttk.Entry(form, textvariable=var, style="Field.TEntry", font=(FONT, 10), width=10, **kw)
+        e.grid(row=row + 1, column=column, columnspan=span, sticky="ew", padx=pad)
+        return title, e
+    form.columnconfigure((0, 1), weight=1, uniform="field")
+    _, first = field("帳號", account, 0, 0)
+    field("密碼", password, 0, 1, show="•")[1].bind("<Return>", lambda e: sign_in())
+    login_btn = ttk.Button(form, text="登入", style="Login.TButton", command=lambda: sign_in())
+    login_btn.grid(row=1, column=2, sticky="ns", padx=(px(10), 0))
+    site_row = field("Axis 網址", site, 2, 0, span=3)
+    otp_row = field("兩步驟驗證碼", otp, 2, 0, span=3)
+    otp_row[1].bind("<Return>", lambda e: sign_in())
+
+    def ask_code(on):
+        """要驗證碼時，用驗證碼欄位換掉網址欄位。"""
+        for w in (site_row if on else otp_row):
+            w.grid_remove()
+        for w in (otp_row if on else site_row):
+            w.grid()
+        otp.set("")
+    ask_code(False)
+    logout_btn = ttk.Button(signed, text="登出", style="Remove.TButton", command=lambda: sign_out())
+    logout_btn.pack(side="right")
+    name = label(signed, "已登入", 11)
+    name.pack(fill="x")
+    usage = label(signed, "", 9, MUTED)
+    usage.pack(fill="x")
+
+    def show_account():
+        on = bool(code["value"])
+        (form if on else signed).pack_forget()
+        (signed if on else form).pack(fill="x")
+        canvas.configure(height=px(168 if on else 110))     # 登入欄位比較高，清單縮小才放得進小螢幕
+        who.configure(text="" if on else "和 Axis 網站用同一組帳號")
+        for b in (save_btn, run_btn):
+            b.state(["!disabled" if on else "disabled"])
+        if not on:
+            first.focus_set()
 
     p, top = panel("要備份的資料夾", expand=True)
     ttk.Button(top, text="＋ 加入", style="Add.TButton", command=lambda: add()).pack(side="right")
     area = tk.Frame(p, bg=PANEL)
     area.pack(fill="both", expand=True)
-    canvas = tk.Canvas(area, bg=PANEL, highlightthickness=0, height=px(168), width=px(520))
+    canvas = tk.Canvas(area, bg=PANEL, highlightthickness=0, height=px(140), width=px(520))
     bar = ttk.Scrollbar(area, style="Axis.Vertical.TScrollbar", command=canvas.yview)
     canvas.configure(yscrollcommand=bar.set)
     canvas.pack(side="left", fill="both", expand=True)
@@ -696,7 +788,7 @@ def gui() -> None:
         for w in rows.winfo_children():
             w.destroy()
         if not folders:
-            label(rows, "還沒有資料夾", 11).pack(pady=(px(44), px(2)))
+            label(rows, "還沒有資料夾", 11).pack(pady=(px(24), px(2)))
             label(rows, "按「＋ 加入」選擇，裡面的子資料夾會一起備份。", 9, MUTED).pack()
         for i, f in enumerate(folders):
             if i:
@@ -745,54 +837,122 @@ def gui() -> None:
 
     events = queue.Queue()      # tkinter 只能在主執行緒更新畫面
 
+    def background(job):
+        """在背景執行，結束時把錯誤顯示在視窗裡。"""
+        def run():
+            adopting.join()     # 兩邊都會改排程與設定，不能同時做
+            try:
+                job()
+            except Stop as e:
+                events.put(("error", str(e)))
+            except Exception as e:      # 視窗沒有主控台，沒接住的錯誤會無聲消失
+                log(f"ERROR {e!r}")
+                events.put(("error", f"發生錯誤：{type(e).__name__}，詳細內容在 {HOME / 'backup.log'}"))
+        for b in (save_btn, run_btn, login_btn, logout_btn):
+            b.state(["disabled"])
+        status.configure(text="連線中…", fg=MUTED)
+        busy.pack(fill="x", side="bottom", pady=(0, px(12)))
+        busy.start(12)
+        threading.Thread(target=run, daemon=True).start()
+
+    def check_account(value):
+        _, me = Server(value).call("GET", "me")
+        events.put(("me", me))
+        return me
+
+    def sign_in():
+        if not account.get().strip() or not password.get():
+            status.configure(text="請輸入帳號和密碼。", fg=DANGER)
+            return
+        args = site.get(), account.get(), password.get(), otp.get()
+
+        def job():
+            try:
+                value = login(*args)
+            except NeedCode as e:       # 密碼是對的：留著，只要再補驗證碼
+                events.put(("otp", str(e)))
+                return
+            except Stop:
+                events.put(("forget", ""))
+                raise
+            events.put(("forget", ""))
+            save_config({**load_config(), "code": value})
+            (HOME / "last_done").unlink(missing_ok=True)    # 可能換了帳號：要重新備份到新的地方
+            events.put(("code", value))
+            check_account(value)
+            events.put(("ok", "已登入。選好資料夾後，按「儲存並立即備份」。"))
+        background(job)
+
+    def sign_out():
+        if not messagebox.askokcancel("Axis 電腦備份", "登出後會停止自動備份。已經備份的檔案會保留。"):
+            return
+        old = code["value"]
+
+        def job():
+            set_schedule(0)
+            save_config({**load_config(), "code": ""})
+            events.put(("code", ""))
+            try:
+                Server(old).call("POST", "logout")
+            except Stop as e:       # 伺服器沒開也要能登出；金鑰留在伺服器上，要請使用者到網頁停用
+                if "失效" not in str(e):
+                    raise Stop("這台電腦已登出，但連不上 Axis。請之後到網頁的「電腦備份」停用這台電腦")
+            events.put(("ok", "已登出，自動備份已停止。"))
+        background(job)
+
     def work(new: dict, start: bool):
-        adopting.join()     # 兩邊都會改排程與設定，不能同時做
-        try:
-            _, me = Server(new["code"]).call("GET", "me")
-            save_config(new)
-            set_schedule(new["hours"])
-            if start:
-                r = run_backup(new, lambda t: events.put(("text", t)))
-                if r["status"] == "ok":
-                    events.put(("ok", f"備份完成。{r['message']}"))
-                else:
-                    events.put(("warn", f"有 {r['failed']} 個項目沒備份到，詳細內容在 Axis 的「電腦備份」頁。"))
+        me = check_account(new["code"])
+        save_config(new)
+        set_schedule(new["hours"])
+        if start:
+            r = run_backup(new, lambda t: events.put(("text", t)))
+            if r["status"] == "ok":
+                events.put(("ok", f"備份完成。{r['message']}"))
             else:
-                (HOME / "last_done").unlink(missing_ok=True)    # 資料夾可能換了：下一個小時就備份，不等到隔天
-                events.put(("ok", f"已儲存，這台電腦在 Axis 的名稱是「{me.get('name')}」。"))
-        except Stop as e:
-            events.put(("error", str(e)))
-        except Exception as e:      # 視窗沒有主控台，沒接住的錯誤會無聲消失
-            log(f"ERROR {e!r}")
-            events.put(("error", f"發生錯誤：{type(e).__name__}，詳細內容在 {HOME / 'backup.log'}"))
+                events.put(("warn", f"有 {r['failed']} 個項目沒備份到，詳細內容在 Axis 的「電腦備份」頁。"))
+        else:
+            (HOME / "last_done").unlink(missing_ok=True)    # 資料夾可能換了：下一個小時就備份，不等到隔天
+            events.put(("ok", f"已儲存，這台電腦在 Axis 的名稱是「{me.get('name')}」。"))
 
     def start(run: bool):
         if not folders:
             messagebox.showwarning("Axis 電腦備份", "請先加入要備份的資料夾。")
             return
-        new = {"code": code.get().strip(), "folders": list(folders), "hours": hours.get(), "tick": TICK}
+        new = {"code": code["value"], "folders": list(folders), "hours": hours.get(), "tick": TICK}
         if package_root():
             new["installed"] = str(package_root())
-        for b in (save_btn, run_btn):
-            b.state(["disabled"])
-        status.configure(text="連線中…", fg=MUTED)
-        busy.pack(fill="x", side="bottom", pady=(0, px(12)))
-        busy.start(12)
-        threading.Thread(target=work, args=(new, run), daemon=True).start()
+        background(lambda: work(new, run))
 
     def poll():
         while not events.empty():
             kind, text = events.get()
-            status.configure(text=text, fg={"text": MUTED, "ok": MINT, "warn": "#FFC86B", "error": DANGER}[kind])
+            if kind == "code":
+                code["value"] = text
+                continue
+            if kind == "forget":
+                password.set("")
+                ask_code(False)
+                continue
+            if kind == "me":
+                name.configure(text=f"{text['username']}（{text['name']}）")
+                used, total = (n / 2**30 for n in (text["quota_total"] - text["quota_left"], text["quota_total"]))
+                usage.configure(text=f"雲端容量已用 {used:.1f} GB，共 {total:.0f} GB")
+                continue
+            status.configure(text=text, fg={"text": MUTED, "ok": MINT, "warn": "#FFC86B", "otp": "#FFC86B", "error": DANGER}[kind])
             if kind != "text":
                 busy.stop()
                 busy.pack_forget()
-                for b in (save_btn, run_btn):
+                for b in (login_btn, logout_btn):
                     b.state(["!disabled"])
+                show_account()
+            if kind == "otp":
+                ask_code(True)
+                otp_row[1].focus_set()
         root.after(200, poll)
 
     save_btn.configure(command=lambda: start(False))
     run_btn.configure(command=lambda: start(True))
+
     def adopt():
         try:
             adopt_install(cfg)
@@ -802,6 +962,18 @@ def gui() -> None:
 
     adopting = threading.Thread(target=adopt, daemon=True)
     adopting.start()
+
+    def hello():
+        try:
+            check_account(cfg["code"])
+        except Stop as e:
+            if "失效" in str(e):    # 要重新登入；只是連不上就不打擾
+                events.put(("code", ""))
+                events.put(("error", str(e)))
+
+    if cfg["code"]:
+        threading.Thread(target=hello, daemon=True).start()
+    show_account()
     draw()
     poll()
     root.update_idletasks()

@@ -12,9 +12,17 @@ from sqlalchemy.orm import Session
 from app.models import ItemRequest, ShareRequest, ToggleRequest
 from app.utils import get_current_user_obj, safe_path, get_dir_size, log_event
 from app.config import ALGORITHM, JWT_SECRET, NAS_ROOT
+from app.pc_backup import backups_used
 from app.database import get_db, User, FileStar, FileShare
 
 router = APIRouter(prefix="/api/nas", tags=["nas"])
+
+
+def _quota_used(db: Session, username: str) -> int:
+    """私有雲檔案＋電腦備份，兩者共用個人配額（docs/specs/pc-backup.md）。"""
+    uid = db.query(User.id).filter(User.username == username).scalar()
+    return get_dir_size(safe_path("", username)) + backups_used(db, uid)
+
 
 @router.get("/list")
 def list_nas_files(path: str = "", mode: str = "drive", user: dict = Depends(get_current_user_obj), db: Session = Depends(get_db)):
@@ -26,7 +34,7 @@ def list_nas_files(path: str = "", mode: str = "drive", user: dict = Depends(get
         if mode == "drive":
             t = safe_path(path, u)
             if not os.path.exists(t): 
-                return {"files": [], "quota_used": 0, "quota_total": user["quota_bytes"]}
+                return {"files": [], "quota_used": _quota_used(db, u), "quota_total": user["quota_bytes"]}
             
             starred_paths = [s.path for s in db.query(FileStar).filter(FileStar.username == u).all()]
             shared_paths = [s.path for s in db.query(FileShare).filter(FileShare.owner == u).all()]
@@ -112,7 +120,7 @@ def list_nas_files(path: str = "", mode: str = "drive", user: dict = Depends(get
 
         return {
             "files": items if mode == "recent" else sorted(items, key=lambda x: (not x["is_dir"], x["name"].lower())),
-            "quota_used": get_dir_size(user_root), 
+            "quota_used": _quota_used(db, u),
             "quota_total": user["quota_bytes"]
         }
     except Exception as overall_ex:
@@ -211,10 +219,9 @@ def make_dir(req: ItemRequest, user: dict = Depends(get_current_user_obj)):
 
 
 @router.post("/upload")
-async def upload_nas(path: str = Form(""), file: UploadFile = File(...), user: dict = Depends(get_current_user_obj)):
+async def upload_nas(path: str = Form(""), file: UploadFile = File(...), user: dict = Depends(get_current_user_obj), db: Session = Depends(get_db)):
     u = user["username"]
-    user_root = safe_path("", u)
-    if get_dir_size(user_root) + file.size > user["quota_bytes"]:
+    if _quota_used(db, u) + file.size > user["quota_bytes"]:
         limit_gb = round(user["quota_bytes"] / 1073741824, 1)
         raise HTTPException(status_code=400, detail=f"Quota Exceeded (Limit {limit_gb}GB)")
     t = safe_path(os.path.join(path, file.filename), u)

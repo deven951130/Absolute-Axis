@@ -86,7 +86,7 @@ const App = {
             
             // 權限防禦：限制普通成員存取 idmanage (admin) 視圖
             const role = localStorage.getItem('axis_role');
-            if ((finalView === 'admin' || finalView === 'goals' || finalView === 'pc-backup' || finalView === 'assistant') && role !== 'Administrator') {
+            if ((finalView === 'admin' || finalView === 'goals' || finalView === 'assistant') && role !== 'Administrator') {
                 finalView = 'dashboard';
             }
             
@@ -103,8 +103,6 @@ const App = {
             if (role === 'Administrator') {
                 const navA = document.getElementById('nav-admin');
                 if (navA) navA.style.display = 'block';
-                const navPB = document.getElementById('nav-pc-backup');
-                if (navPB) navPB.style.display = 'block';
                 const navG = document.getElementById('nav-goals');
                 if (navG) navG.style.display = 'block';
                 const navAI = document.getElementById('nav-ai');
