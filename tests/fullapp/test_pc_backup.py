@@ -275,8 +275,32 @@ def test_windows_schedule_is_accepted(pc):
     try:
         pc.agent.set_schedule(6, task, datetime(2099, 1, 1))
         xml = subprocess.run(["schtasks", "/Query", "/TN", task, "/XML"], capture_output=True).stdout
-        assert b"PT6H" in xml and b"--run" in xml and b"StartWhenAvailable" in xml
+        assert b"PT1H" in xml and b"--run" in xml and b"StartWhenAvailable" in xml
         assert (pc.agent.HOME / "axis_backup.pyw").read_bytes() == SCRIPT.read_bytes()
     finally:
         pc.agent.set_schedule(0, task)
     assert pc.agent._schtasks("/Query", "/TN", task) != 0
+
+
+def test_offline_server_is_retried_every_hour_until_it_works(pc, monkeypatch):
+    """選「每天」時伺服器剛好關機：下一個小時要再試，成功後才等到隔天。"""
+    a = pc.agent
+    (pc.src / "a.txt").write_text("1")
+    monkeypatch.setattr(a.sys, "argv", ["axis_backup.pyw", "--run"])
+    code = f"http://127.0.0.1:{_free_port()}#axb_x"
+    a.save_config({"code": code, "folders": [str(pc.src)], "hours": 24})
+    assert a.main() == 2 and a.is_due(24)
+    a.save_config({**a.load_config(), "code": pc.cfg["code"]})
+    assert a.main() == 0 and not a.is_due(24) and a.is_due(1)
+    runs = (a.HOME / "backup.log").read_text(encoding="utf-8").count(" OK ")
+    assert a.main() == 0
+    assert (a.HOME / "backup.log").read_text(encoding="utf-8").count(" OK ") == runs
+    for hours_ago, due in ((23, False), (23.9, True), (30, True), (-5, True)):     # 最後一個：電腦時間被往回調
+        (a.HOME / "last_done").write_text(str(time.time() - hours_ago * 3600))
+        assert a.is_due(24) is due
+
+
+def _free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]

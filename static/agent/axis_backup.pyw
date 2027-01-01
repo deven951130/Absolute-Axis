@@ -24,7 +24,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 HOME = Path(os.environ.get("AXIS_BACKUP_HOME") or Path.home() / ".axis-backup")
 TASK = "Axis PC Backup"
 CHUNK = 8 * 1024 * 1024
@@ -357,12 +357,33 @@ class Lock:
 
 
 # ----------------- Windows 排程 -----------------
-def task_xml(hours: int, python: str, script: str, start: datetime) -> str:
+TICK = 1    # 排程設定的版本；和設定檔裡的不同時，更新後要重新註冊排程
+
+
+def is_due(hours: int) -> bool:
+    """排程固定每小時叫醒一次，這裡決定要不要備份。上次沒有完成（例如伺服器關機）就每小時再試，直到成功。"""
+    try:
+        passed = time.time() - float((HOME / "last_done").read_text())
+    except (OSError, ValueError):
+        return True
+    return hours <= 1 or not 0 <= passed < hours * 3600 - 600    # 提早 10 分鐘內都算到期，才不會每天往後延一小時
+
+
+def run_backup(cfg: dict, progress=lambda text: None) -> dict:
+    """備份，跑完就記下開始時間給 is_due 用；中途停止不算。"""
+    started = time.time()
+    with Lock():
+        result = backup(cfg, progress)
+        (HOME / "last_done").write_text(str(started))
+    return result
+
+
+def task_xml(python: str, script: str, start: datetime) -> str:
     """用 XML 而不是 schtasks 參數：預設值在用電池時不執行、錯過不補跑，而且 72 小時會強制結束。"""
     return f"""<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Axis 電腦備份</Description></RegistrationInfo>
-  <Triggers><TimeTrigger><Repetition><Interval>PT{hours}H</Interval></Repetition><StartBoundary>{start:%Y-%m-%dT%H:%M:%S}</StartBoundary></TimeTrigger></Triggers>
+  <Triggers><TimeTrigger><Repetition><Interval>PT1H</Interval></Repetition><StartBoundary>{start:%Y-%m-%dT%H:%M:%S}</StartBoundary></TimeTrigger></Triggers>
   <Settings>
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
@@ -446,9 +467,12 @@ def follow_hub(cfg: dict, task: str = TASK):
     try:
         new = copy_package(installed)
         if new == here:
+            if cfg.get("tick") != TICK:     # 剛由舊版換過來，排程還是舊版的設定
+                register(here, task, datetime.now() + timedelta(hours=1))
+                save_config({**cfg, "tick": TICK})
             clean_old_packages(here)
             return None
-        register(cfg["hours"], new, task, datetime.now() + timedelta(hours=cfg["hours"]))
+        register(new, task, datetime.now() + timedelta(hours=1))
         log(f"UPDATED {here.name} -> {new.name}")
         return new
     except (OSError, ValueError, KeyError, Stop) as e:    # 更新失敗不能讓備份停掉：先用舊版跑，下次再試
@@ -462,10 +486,10 @@ def adopt_install(cfg: dict, task: str = TASK) -> None:
     if not root or not cfg["code"] or not cfg["folders"] or not cfg["hours"]:
         return
     current = (HOME / "agent" / read_package(root)[0] / "package.json").is_file()
-    if not current or cfg.get("installed") != str(root) or _schtasks("/Query", "/TN", task) != 0:
-        set_schedule(cfg["hours"], task, datetime.now() + timedelta(hours=cfg["hours"]))
+    if not current or cfg.get("installed") != str(root) or cfg.get("tick") != TICK or _schtasks("/Query", "/TN", task) != 0:
+        set_schedule(cfg["hours"], task, datetime.now() + timedelta(hours=1))
         cfg.pop("missing_since", None)
-        save_config({**cfg, "installed": str(root)})
+        save_config({**cfg, "installed": str(root), "tick": TICK})
 
 
 def _schtasks(*args):
@@ -492,7 +516,7 @@ def set_schedule(hours: int, task: str = TASK, start: datetime = None) -> None:
         script = HOME / "axis_backup.pyw"
         if Path(__file__).resolve() != script.resolve():
             shutil.copyfile(__file__, script)
-    register(hours, script, task, start or datetime.now())
+    register(script, task, start or datetime.now())
 
 
 def command(target: Path):
@@ -503,12 +527,12 @@ def command(target: Path):
     return (pythonw if pythonw.exists() else Path(sys.executable)), target
 
 
-def register(hours: int, target: Path, task: str, start: datetime) -> None:
+def register(target: Path, task: str, start: datetime) -> None:
     python, script = command(target)
     fd, tmp = tempfile.mkstemp(suffix=".xml", dir=HOME)
     try:
         with os.fdopen(fd, "w", encoding="utf-16") as f:
-            f.write(task_xml(hours, str(python), str(script), start))
+            f.write(task_xml(str(python), str(script), start))
         if _schtasks("/Create", "/TN", task, "/XML", tmp, "/F") != 0:
             raise Stop("無法建立 Windows 排程")
     finally:
@@ -728,13 +752,13 @@ def gui() -> None:
             save_config(new)
             set_schedule(new["hours"])
             if start:
-                with Lock():
-                    r = backup(new, lambda t: events.put(("text", t)))
+                r = run_backup(new, lambda t: events.put(("text", t)))
                 if r["status"] == "ok":
                     events.put(("ok", f"備份完成。{r['message']}"))
                 else:
                     events.put(("warn", f"有 {r['failed']} 個項目沒備份到，詳細內容在 Axis 的「電腦備份」頁。"))
             else:
+                (HOME / "last_done").unlink(missing_ok=True)    # 資料夾可能換了：下一個小時就備份，不等到隔天
                 events.put(("ok", f"已儲存，這台電腦在 Axis 的名稱是「{me.get('name')}」。"))
         except Stop as e:
             events.put(("error", str(e)))
@@ -746,7 +770,7 @@ def gui() -> None:
         if not folders:
             messagebox.showwarning("Axis 電腦備份", "請先加入要備份的資料夾。")
             return
-        new = {"code": code.get().strip(), "folders": list(folders), "hours": hours.get()}
+        new = {"code": code.get().strip(), "folders": list(folders), "hours": hours.get(), "tick": TICK}
         if package_root():
             new["installed"] = str(package_root())
         for b in (save_btn, run_btn):
@@ -802,8 +826,9 @@ def main() -> int:
         new = follow_hub(cfg)
         if new:     # 換新版接手；等它跑完，工作排程器才知道這次還在進行
             return subprocess.call([*map(str, command(new)), "--run"])
-        with Lock():
-            return 0 if backup(cfg)["status"] == "ok" else 1
+        if not is_due(cfg["hours"]):
+            return 0
+        return 0 if run_backup(cfg)["status"] == "ok" else 1
     except Stop as e:
         log(f"STOPPED {e}")
         return 2
