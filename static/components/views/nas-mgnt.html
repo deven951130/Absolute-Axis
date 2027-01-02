@@ -1,6 +1,7 @@
 <!-- Absolute Axis - NAS 管理（玻璃小工具；nas-mgnt.js 每 30 秒更新：硬碟卡片與儲存池依 API 動態產生，所有值用 textContent） -->
 <div id="view-nas-mgnt" class="view-section">
-    <div class="nas-grid">
+    <div class="suite" data-suite="nas-mgnt"></div>
+    <div class="nas-grid" id="nas-overview">
         <section class="widget w2 nas-pool" aria-labelledby="nas-pool-title">
             <p id="nas-pool-title" class="w-cap" style="color:#2FB463"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>儲存池</p>
             <div id="nas-pools" class="nas-rows">

@@ -37,6 +37,16 @@ _state = {}      # metric → {"since": 超過門檻的開始時間, "active": �
 LISTENERS = []   # fn(metric)：告警觸發時呼叫（自動化用）
 
 
+EXTRA = {}       # 其他模組登記的指標：key → fn() 回傳 (數值或 None, 說明)
+
+
+def add_metric(key: str, label: str, unit: str, read, rule: dict):
+    METRICS[key] = (label, unit, ">=")
+    EXTRA[key] = read
+    if not any(r["metric"] == key for r in DEFAULT_RULES):
+        DEFAULT_RULES.append({"metric": key, **rule})
+
+
 def rules() -> list:
     """已存的設定蓋過預設；之後新增的指標會自動帶預設值出現。"""
     saved = {r["metric"]: r for r in get_setting("alert_rules", []) or [] if r.get("metric") in METRICS}
@@ -84,7 +94,10 @@ def read_values() -> tuple[dict, dict]:
             values[key] = round(u.used / u.total * 100, 1)
         except OSError:
             values[key] = None
-    return values, {"containers": "、".join(down or [])}
+    detail = {"containers": "、".join(down or [])}
+    for key, fn in EXTRA.items():
+        values[key], detail[key] = fn()
+    return values, detail
 
 
 def evaluate(values: dict, detail: dict, now: float) -> list:

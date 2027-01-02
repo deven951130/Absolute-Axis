@@ -250,6 +250,20 @@ class HomeItem(Base):
     username = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+class DiskSample(Base):
+    """每顆硬碟每天一筆 SMART 重點。"""
+    __tablename__ = "disk_samples"
+    id = Column(Integer, primary_key=True, index=True)
+    disk = Column(String, index=True, nullable=False)      # 序號
+    day = Column(String, index=True, nullable=False)       # YYYY-MM-DD
+    name = Column(String, nullable=True)
+    status = Column(String, nullable=True)
+    temp = Column(Integer, nullable=True)
+    reallocated = Column(Integer, nullable=True)
+    pending = Column(Integer, nullable=True)
+    hours = Column(Integer, nullable=True)
+    life_left = Column(Integer, nullable=True)
+
 class VMAccount(Base):
     __tablename__ = "vm_accounts"
     id = Column(Integer, primary_key=True, index=True)
