@@ -18,6 +18,9 @@ FEATURES = {
     "share_links": ("私有雲分享連結", False),
     "photos": ("相簿", False),
     "videos": ("影音庫", False),
+    "vault": ("密碼庫", False),
+    "ai_docs": ("AI 文件（摘要、翻譯、問答）", False),
+    "home_board": ("家用儀表板", False),
     "downloads": ("下載中心", True),
 }
 

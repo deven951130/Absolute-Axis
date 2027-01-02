@@ -357,6 +357,7 @@ const NASManager = {
         return [
             one && { label: one.is_dir ? '開啟資料夾' : '預覽', icon: CX.open, run: () => this.open(one) },
             one && { label: '詳細資訊', bar: '詳細資訊', icon: CX.info, run: () => CloudPanel.open(one) },
+            one && AiDocs.can(one) && { label: 'AI 摘要、翻譯、問答', icon: CX.info, run: () => AiDocs.open(one, this.spaceOf(one)) },
             { label: '下載', bar: '下載', icon: CX.dl, run: () => this.downloadItems(list) },
             one && !foreign && { label: '共用', bar: '共用', icon: CX.share, run: () => CloudPanel.open(one, 'share') },
             !foreign && { label: list.every((f) => f.starred) ? '移除星號' : '加上星號', icon: CX.star, run: () => this.star(list) },

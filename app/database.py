@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, Float, Text, text
+from sqlalchemy import create_engine, Boolean, Column, Integer, String, DateTime, Float, Text, UniqueConstraint, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from datetime import datetime
@@ -225,6 +225,29 @@ class Download(Base):
     received = Column(Integer, default=0)
     status = Column(String, default="wait")                # wait / run / done / failed / cancelled
     message = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class VaultBlob(Base):
+    """密碼庫：整庫密文，伺服器解不開。保留最近幾版，最大的 version 是目前的。"""
+    __tablename__ = "vault_blobs"
+    __table_args__ = (UniqueConstraint("username", "version", name="uq_vault_version"),)
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, index=True, nullable=False)
+    version = Column(Integer, nullable=False)
+    iterations = Column(Integer, nullable=False)
+    salt = Column(String, nullable=False)
+    iv = Column(String, nullable=False)
+    ct = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class HomeItem(Base):
+    """家用儀表板的購物清單與留言，所有能用這個功能的人共用。"""
+    __tablename__ = "home_items"
+    id = Column(Integer, primary_key=True, index=True)
+    kind = Column(String, index=True, nullable=False)      # shop / note
+    text = Column(String, nullable=False)
+    done = Column(Boolean, default=False)
+    username = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class VMAccount(Base):

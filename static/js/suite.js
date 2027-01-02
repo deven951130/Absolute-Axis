@@ -16,6 +16,7 @@ const Suite = {
         const tab = tabs.find((t) => t.key === key) || tabs[0];
         if (!tab) return root.replaceChildren(axisState('empty', '這個功能還沒有開放給你', '請向管理員詢問。'));
         localStorage.setItem(`suite-${page}`, tab.key);
+        if (new URLSearchParams(location.search).has('tab')) history.replaceState(history.state, '', `${location.pathname}?tab=${tab.key}`);   // 重新整理要留在同一個分頁
         const bar = h('div', { class: 'suite-tabs', role: 'tablist' }, ...tabs.map((t) => h('button', { type: 'button', role: 'tab', id: `st-${page}-${t.key}`,
             'aria-selected': String(t === tab), 'aria-controls': `sb-${page}`, tabindex: t === tab ? '0' : '-1', text: t.label, onclick: () => this.open(page, t.key) })));
         bar.addEventListener('keydown', (e) => {

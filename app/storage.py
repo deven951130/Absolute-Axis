@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from fastapi import HTTPException
 
 from app import utils
-from app.database import (Album, AlbumItem, Download, FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, User, WatchProgress)
+from app.database import (Album, AlbumItem, Download, FileActivity, FileShare, FileStar, FileVersion, SessionLocal, ShareLink, TrashItem, HomeItem, User, VaultBlob, WatchProgress)
 from app.features import get_setting
 
 KINDS = {
@@ -356,7 +356,8 @@ def rename_owner(old: str, new: str) -> None:
     try:
         r_old, r_new = f"u:{old}", f"u:{new}"
         for model, col in ((FileStar, "username"), (FileShare, "owner"), (FileShare, "target"), (TrashItem, "owner"), (ShareLink, "created_by"), (FileActivity, "username"),
-                           (Album, "username"), (AlbumItem, "username"), (WatchProgress, "username"), (Download, "username")):
+                           (Album, "username"), (AlbumItem, "username"), (WatchProgress, "username"), (Download, "username"),
+                           (VaultBlob, "username"), (HomeItem, "username")):
             db.query(model).filter(getattr(model, col) == old).update({col: new})
         for model in (ShareLink, FileActivity, TrashItem, FileVersion):
             db.query(model).filter(model.root == r_old).update({"root": r_new})
@@ -379,7 +380,7 @@ def delete_owner(name: str) -> None:
         db.query(ShareLink).filter((ShareLink.root == root) | (ShareLink.created_by == name)).delete()
         db.query(TrashItem).filter(TrashItem.owner == name).delete()
         db.query(FileActivity).filter(FileActivity.root == root).delete()
-        for model in (Album, AlbumItem, WatchProgress, Download):
+        for model in (Album, AlbumItem, WatchProgress, Download, VaultBlob):
             db.query(model).filter(model.username == name).delete()
         db.commit()
     finally:

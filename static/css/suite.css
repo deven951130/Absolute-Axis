@@ -103,3 +103,32 @@
 audio.vd-player { background: none; }
 @media (max-width: 768px) { .ph-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; } .vd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sx-line .sx-acts select { width: auto; min-width: 128px; }
+
+/* 密碼庫、AI 文件 */
+.vt-pass { display: flex; gap: 8px; align-items: center; }
+.vt-pass .t-input { flex: 1; min-width: 0; margin: 0 !important; }
+.vt-gate { max-width: 460px; }
+.vt-note { margin: 0; min-height: 1.4em; color: var(--danger-color, #E5484D); }
+.vt-code { font-size: 24px; letter-spacing: 0.04em; }
+.ai-out { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); max-height: 44dvh; overflow: auto; }
+.ai-src blockquote { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--border-color); color: var(--text-muted); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 家用儀表板 */
+.hb-clock { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 26px; }
+.hb-clock b { display: block; font-size: clamp(52px, 9vw, 104px); line-height: 1; font-weight: 700; }
+.hb-clock span { display: block; margin-top: 8px; font-size: 18px; color: var(--text-muted); }
+.hb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+.hb-tile { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; }
+.hb-tile span, .hb-tile small { color: var(--text-muted); font-size: 14px; }
+.hb-tile b { font-size: 28px; }
+.hb-tile.bad { border-color: var(--danger-color, #E5484D); }
+.hb-tile.warn { border-color: #F2B63C; }
+.hb-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; align-items: start; }
+.hb-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-color); font-size: 17px; }
+.hb-item:last-child { border-bottom: 0; }
+.hb-item label { display: flex; align-items: center; gap: 12px; flex: 1; min-height: 32px; cursor: pointer; overflow-wrap: anywhere; min-width: 0; }
+.hb-item input { width: 22px; height: 22px; flex: none; accent-color: var(--accent-color); }
+.hb-item .done span { text-decoration: line-through; color: var(--text-muted); }
+.hb-item p { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.hb-item small { display: block; font-size: 13px; color: var(--text-muted); }
+#view-home:fullscreen { background: var(--bg-color, #0B1626); padding: 28px; overflow: auto; }

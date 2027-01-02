@@ -33,7 +33,9 @@ const ROUTE_MAP = {
     '/feedback-hub': 'feedback',
     '/goals': 'goals',
     '/ops': 'ops',
-    '/media': 'media'
+    '/media': 'media',
+    '/vault': 'vault',
+    '/home': 'home'
 };
 
 const VIEW_TO_ROUTE = {
@@ -55,7 +57,9 @@ const VIEW_TO_ROUTE = {
     'feedback': '/feedback-hub',
     'goals': '/goals',
     'ops': '/ops',
-    'media': '/media'
+    'media': '/media',
+    'vault': '/vault',
+    'home': '/home'
 };
 
 // 暴露至全域供外部存取
