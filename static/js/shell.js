@@ -33,7 +33,7 @@ window.axisAvatar = () => {
     if (!localStorage.getItem('axis_token')) return;
     window.axisAvatar();
     if (localStorage.getItem('axis_role') === 'Administrator') {
-        ['nav-admin', 'nav-goals', 'nav-ai'].forEach((id) => { document.getElementById(id).style.display = 'block'; });
+        ['nav-admin', 'nav-goals', 'nav-ai', 'nav-ops'].forEach((id) => { document.getElementById(id).style.display = 'block'; });
     }
     ['gigs', 'opensource', 'multiverse'].forEach((name) => {
         if (localStorage.getItem(`axis-feature-${name}`) === 'false') document.getElementById(`nav-${name}`).style.display = 'none';

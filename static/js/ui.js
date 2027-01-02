@@ -31,7 +31,8 @@ const ROUTE_MAP = {
     '/gigs': 'gigs',
     '/code-share': 'opensource',
     '/feedback-hub': 'feedback',
-    '/goals': 'goals'
+    '/goals': 'goals',
+    '/ops': 'ops'
 };
 
 const VIEW_TO_ROUTE = {
@@ -51,7 +52,8 @@ const VIEW_TO_ROUTE = {
     'gigs': '/gigs',
     'opensource': '/code-share',
     'feedback': '/feedback-hub',
-    'goals': '/goals'
+    'goals': '/goals',
+    'ops': '/ops'
 };
 
 // 暴露至全域供外部存取

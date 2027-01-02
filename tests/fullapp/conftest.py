@@ -7,6 +7,7 @@ import tempfile
 if os.getenv("AXIS_FULLAPP"):
     if os.getenv("PYTEST_XDIST_WORKER") or not os.getenv("AXIS_BASE_PATH"):  # 平行執行時每個 worker 各用一個資料庫
         os.environ["AXIS_BASE_PATH"] = tempfile.mkdtemp(prefix="axis-test-")
+    os.environ["AXIS_SCHEDULER"] = "0"  # 背景排程由測試自己呼叫
     os.environ.setdefault("AXIS_JWT_SECRET", "t" * 64)
     os.makedirs(os.path.join(os.environ["AXIS_BASE_PATH"], "static"), exist_ok=True)
 

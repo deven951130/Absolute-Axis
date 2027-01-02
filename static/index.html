@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="/static/css/axis-theme.css?v=AXIS_VER">
     <link rel="stylesheet" href="/static/css/stage.css?v=AXIS_VER">
     <link rel="stylesheet" href="/static/css/cloud.css?v=AXIS_VER">
+    <link rel="stylesheet" href="/static/css/suite.css?v=AXIS_VER">
     <!-- Third-party scripts -->
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
@@ -53,6 +54,7 @@
         <symbol id="ico-goals" viewBox="0 0 24 24"><path d="M5.6 21V3.8"/><path class="ico-d" d="M5.6 5c4.3-2.2 8.3 2 13.4 0v9c-5.1 2-9.1-2.2-13.4 0z"/><circle class="ico-a" cx="12.3" cy="9.5" r="1.8"/></symbol>
         <symbol id="ico-settings" viewBox="0 0 24 24"><path d="M4 7.400h8.600M18.2 7.400H20M4 16.600h1.800M11.4 16.600H20"/><circle class="ico-d" cx="15.4" cy="7.4" r="2.8"/><circle class="ico-a" cx="8.6" cy="16.6" r="2.8"/></symbol>
         <symbol id="ico-feedback" viewBox="0 0 24 24"><path class="ico-d" d="M6 4.200h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-5.600L7.6 21v-3.800H6a3 3 0 0 1-3-3v-7a3 3 0 0 1 3-3z"/><path class="ico-a" d="M12 14.200c-2.3-1.5-3.5-2.7-3.5-4.2 0-1.1.8-1.8 1.7-1.8.8 0 1.4.4 1.8 1.1.4-.7 1-1.1 1.8-1.1.9 0 1.7.7 1.7 1.8 0 1.5-1.2 2.7-3.5 4.200z"/></symbol>
+        <symbol id="ico-ops" viewBox="0 0 24 24"><path class="ico-d" d="M12 3.200l7.600 2.800v5.600c0 4.500-3.200 7.900-7.600 9.200-4.400-1.300-7.600-4.700-7.600-9.200V6z"/><path d="M7.400 12.200h2.300l1.600-3.400 2 6 1.400-2.600h1.900"/><circle class="ico-a" cx="18.400" cy="5.400" r="1.700"/></symbol>
     </svg>
 
     <!-- 背景場景（stage.css、stage.js）：夜＝星空櫻花，晝＝日出櫻花 -->
@@ -125,6 +127,7 @@
                 <li class="nav-item" id="nav-opensource"><a class="nav-row" href="/code-share" data-view="opensource" data-title="開源代碼分享"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-opensource"></use></svg></span><span class="nav-label">開源分享</span></a></li>
                 <li class="nav-heading" aria-hidden="true">系統</li>
                 <li class="nav-item" id="nav-admin" style="display:none"><a class="nav-row" href="/idmanage" data-view="admin" data-title="帳號管理"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-admin"></use></svg></span><span class="nav-label">帳號管理</span></a></li>
+                <li class="nav-item" id="nav-ops" style="display:none"><a class="nav-row" href="/ops" data-view="ops" data-title="維運中心"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-ops"></use></svg></span><span class="nav-label">維運中心</span></a></li>
                 <li class="nav-item" id="nav-goals" style="display:none"><a class="nav-row" href="/goals" data-view="goals" data-title="專案目標"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-goals"></use></svg></span><span class="nav-label">專案目標</span></a></li>
                 <li class="nav-item" id="nav-settings"><a class="nav-row" href="/system" data-view="settings" data-title="系統設定"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-settings"></use></svg></span><span class="nav-label">系統設定</span></a></li>
                 <li class="nav-item" id="nav-feedback"><a class="nav-row" href="/feedback-hub" data-view="feedback" data-title="意見反饋"><span class="nav-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-feedback"></use></svg></span><span class="nav-label">問題反饋</span></a></li>
@@ -148,6 +151,7 @@
                 <h1 id="page-title-text">總覽</h1>
             </div>
             <div class="header-actions">
+                <a id="ops-bell" class="round-btn" href="/ops?tab=alerts" data-view="ops" aria-label="告警與通知" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"></path></svg><i></i></a>
                 <button id="theme-toggle" class="round-btn" type="button" onclick="toggleTheme()" aria-label="切換晝／夜"><svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.700l1.4-1.4"></path></svg><svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg></button>
                 <div id="avatar-btn" class="round-btn avatar-btn" onclick="toggleAxisPopover(event)" role="button" tabindex="0" aria-label="帳號選單" aria-haspopup="true">
                     <span id="avatar-letter" aria-hidden="true"></span><img id="top-avatar" alt="" hidden>
@@ -193,6 +197,8 @@
     <script src="/static/js/nas.js?v=AXIS_VER"></script>
     <script src="/static/js/cloud-panel.js?v=AXIS_VER"></script>
     <script src="/static/js/cloud-upload.js?v=AXIS_VER"></script>
+    <script src="/static/js/suite.js?v=AXIS_VER"></script>
+    <script src="/static/js/ops.js?v=AXIS_VER"></script>
     <script src="/static/js/nas-mgnt.js?v=AXIS_VER"></script>
     <script src="/static/js/docker.js?v=AXIS_VER"></script>
     <script src="/static/js/proxmox.js?v=AXIS_VER"></script>

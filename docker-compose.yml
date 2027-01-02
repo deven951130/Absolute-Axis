@@ -28,6 +28,9 @@ services:
       - MC_PORT=${MC_PORT:-}
       - MC_PUBLIC_HOST=${MC_PUBLIC_HOST:-}
       - BLYNK_TOKEN=${BLYNK_TOKEN:-}
+      # 備份中心：兩個都是容器內路徑；第二份要另外掛載到別的硬碟（docs/specs/ops.md）
+      - AXIS_BACKUP_DIR=${AXIS_BACKUP_DIR:-}
+      - AXIS_BACKUP_DIR_2=${AXIS_BACKUP_DIR_2:-}
       # DeviceHub 模組（DeviceHub repo: docs/spec/integration-api.md）
       - DEVICEHUB_URL=${DEVICEHUB_URL:-}
       - DEVICEHUB_TOKEN=${DEVICEHUB_TOKEN:-}

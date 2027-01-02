@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, Text, text
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, Float, Text, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from datetime import datetime
@@ -119,6 +119,66 @@ class AppSetting(Base):
     __tablename__ = "app_settings"
     key = Column(String, primary_key=True)
     value = Column(Text, nullable=False)
+
+class Notice(Base):
+    """給管理員看的通知（告警、備份結果、自動化）。"""
+    __tablename__ = "notices"
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    level = Column(String, nullable=False)                 # info / warn / critical
+    source = Column(String, index=True, nullable=False)
+    title = Column(String, nullable=False)
+    body = Column(Text, default="")
+    key = Column(String, index=True, nullable=True)        # 同一件事的代號，用來避免重複通知
+    read = Column(Integer, default=0)
+
+class MetricSample(Base):
+    __tablename__ = "metric_samples"
+    id = Column(Integer, primary_key=True, index=True)
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    cpu = Column(Float, nullable=True)
+    ram = Column(Float, nullable=True)
+    disk_sys = Column(Float, nullable=True)
+    disk_nas = Column(Float, nullable=True)
+    temp = Column(Float, nullable=True)                    # 讀不到就是 None，不用估的
+
+class BackupRun(Base):
+    __tablename__ = "backup_runs"
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    finished_at = Column(DateTime, nullable=True)
+    status = Column(String, default="running")             # running / ok / failed
+    file = Column(String, nullable=True)
+    size = Column(Integer, default=0)
+    files = Column(Integer, default=0)
+    include_nas = Column(Integer, default=0)
+    sha256 = Column(String, nullable=True)
+    second_ok = Column(Integer, nullable=True)             # 第二份：None＝沒設定、1＝成功、0＝失敗
+    verified_at = Column(DateTime, nullable=True)
+    verify_ok = Column(Integer, nullable=True)
+    message = Column(String, nullable=True)
+    created_by = Column(String, nullable=True)
+
+class Automation(Base):
+    __tablename__ = "automations"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    trigger = Column(Text, nullable=False)                 # JSON，格式見 app/routers/automation.py
+    action = Column(String, nullable=False)
+    param = Column(String, nullable=True)
+    enabled = Column(Integer, default=1)
+    next_run = Column(Float, nullable=True)                # epoch 秒
+    created_by = Column(String, nullable=True)
+
+class AutomationRun(Base):
+    __tablename__ = "automation_runs"
+    id = Column(Integer, primary_key=True, index=True)
+    automation_id = Column(Integer, index=True, nullable=False)
+    started_at = Column(DateTime, default=datetime.utcnow)
+    finished_at = Column(DateTime, nullable=True)
+    ok = Column(Integer, nullable=True)
+    message = Column(String, nullable=True)
+    trigger = Column(String, nullable=True)                # schedule / alert / manual
 
 class VMAccount(Base):
     __tablename__ = "vm_accounts"

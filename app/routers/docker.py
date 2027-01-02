@@ -1,6 +1,7 @@
 import urllib3
 import docker
 import socket
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, Depends, HTTPException
 from app.models import DockerControlRequest, DeployVMRequest
 from app.utils import require_admin, get_current_user_obj, log_event
@@ -62,6 +63,92 @@ def control_docker(req: DockerControlRequest, user: dict = Depends(require_admin
         return {"status": "ok"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+# ---------- 容器細節、用量、映像（只限管理員：環境變數、掛載路徑與紀錄都可能含敏感資訊） ----------
+def _docker():
+    if not client:
+        raise HTTPException(status_code=503, detail="連不上 Docker")
+    return client
+
+
+def _container(cid: str):
+    try:
+        return _docker().containers.get(cid)
+    except docker.errors.NotFound:
+        raise HTTPException(status_code=404, detail="找不到這個容器")
+
+
+@router.get("/containers/{cid}/logs")
+def container_logs(cid: str, tail: int = 200, user: dict = Depends(require_admin)):
+    raw = _container(cid).logs(tail=max(1, min(tail, 2000)), timestamps=True)
+    return {"text": raw[-400_000:].decode("utf-8", "replace")}
+
+
+def parse_stats(s: dict) -> dict:
+    """docker stats 的算法：CPU 用兩次取樣的差；記憶體扣掉可回收的檔案快取。"""
+    cpu, pre = s.get("cpu_stats") or {}, s.get("precpu_stats") or {}
+    used = (cpu.get("cpu_usage") or {}).get("total_usage", 0) - (pre.get("cpu_usage") or {}).get("total_usage", 0)
+    system = cpu.get("system_cpu_usage", 0) - pre.get("system_cpu_usage", 0)
+    mem = s.get("memory_stats") or {}
+    cache = (mem.get("stats") or {}).get("inactive_file", 0)
+    nets = (s.get("networks") or {}).values()
+    return {"cpu": round(used / system * (cpu.get("online_cpus") or 1) * 100, 1) if system > 0 and used >= 0 else None,
+            "mem": max(0, mem["usage"] - cache) if "usage" in mem else None, "mem_limit": mem.get("limit"),
+            "rx": sum(n.get("rx_bytes", 0) for n in nets), "tx": sum(n.get("tx_bytes", 0) for n in nets)}
+
+
+@router.get("/stats")
+def all_stats(user: dict = Depends(require_admin)):
+    """執行中容器的用量。每個約要 1 秒取樣，所以平行讀。"""
+    running = _docker().containers.list()
+
+    def one(c):
+        try:
+            return {"id": c.short_id, **parse_stats(c.stats(stream=False))}
+        except Exception:
+            return {"id": c.short_id}
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        return list(ex.map(one, running))
+
+
+@router.get("/containers/{cid}/inspect")
+def container_inspect(cid: str, user: dict = Depends(require_admin)):
+    c = _container(cid)
+    a, cfg, host = c.attrs, c.attrs.get("Config") or {}, c.attrs.get("HostConfig") or {}
+    state = a.get("State") or {}
+    return {
+        "name": c.name, "image": cfg.get("Image"), "created": a.get("Created"), "started": state.get("StartedAt"), "status": state.get("Status"),
+        "exit_code": state.get("ExitCode"), "health": (state.get("Health") or {}).get("Status"), "restarts": a.get("RestartCount"),
+        "restart_policy": (host.get("RestartPolicy") or {}).get("Name") or "no", "network": host.get("NetworkMode"),
+        "mounts": [{"from": m.get("Source") or m.get("Name"), "to": m.get("Destination"), "rw": m.get("RW")} for m in a.get("Mounts") or []],
+        "env": sorted(e.split("=", 1)[0] for e in cfg.get("Env") or []),   # 只給名稱：值可能是密碼或 token
+    }
+
+
+@router.get("/images")
+def list_images(user: dict = Depends(require_admin)):
+    d = _docker()
+    used = {}
+    for c in d.containers.list(all=True):
+        used.setdefault(c.attrs.get("Image"), []).append(c.name)
+    return sorted(({"id": i.id, "tags": i.tags, "size": i.attrs.get("Size") or 0, "created": i.attrs.get("Created"), "used_by": used.get(i.id, [])}
+                   for i in d.images.list()), key=lambda x: -x["size"])
+
+
+@router.delete("/images/{image_id}")
+def remove_image(image_id: str, user: dict = Depends(require_admin)):
+    d = _docker()
+    if any(c.attrs.get("Image") == image_id for c in d.containers.list(all=True)):
+        raise HTTPException(status_code=409, detail="還有容器在用這個映像，不能刪除")
+    try:
+        d.images.remove(image_id)   # 不加 force：Docker 自己再擋一次
+    except docker.errors.NotFound:
+        raise HTTPException(status_code=404, detail="找不到這個映像")
+    except docker.errors.APIError as e:
+        raise HTTPException(status_code=409, detail=f"Docker 拒絕刪除：{e.explanation or '使用中'}"[:200])
+    log_event(user["username"], f"Virtual Center: Removed image {image_id[:19]}")
+    return {"status": "ok"}
+
 
 def get_free_port():
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
