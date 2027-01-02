@@ -59,11 +59,25 @@ const NASManager = {
     },
 
     // ==================== 載入 ====================
-    async nav(mode) {
-        Object.assign(this.state, { mode, path: '', space: '', top: '', q: '', kind: '' });
+    async nav(mode, space = '') {
+        Object.assign(this.state, { mode, path: '', space, top: '', q: '', kind: '' });
         const q = document.getElementById('cloud-q');
         if (q) q.value = '';
-        await this.loadFiles('');
+        await this.loadFiles('', space);
+    },
+
+    /** 目前所在的共用資料夾；在個人空間時是 undefined */
+    group() { return this.state.mode === 'drive' ? cloudGroupList.find((g) => g.space === this.state.space) : undefined; },
+    async openGroup(g) {
+        await this.nav('drive', g.space);
+    },
+    markNav() {
+        const s = this.state;
+        document.querySelectorAll('.nas-nav').forEach((e) => {
+            const on = e.dataset.space ? s.mode === 'drive' && e.dataset.space === s.space : e.id === `nas-nav-${s.mode}` && !(s.mode === 'drive' && s.space);
+            e.classList.toggle('active', on);
+            if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
+        });
     },
 
     /** 目前位置重新整理 */
@@ -81,11 +95,7 @@ const NASManager = {
         if (q) q.value = '';
         if (moved) this.clearSelection(false);
         if (s.mode === 'drive' && !space) localStorage.setItem('nas_current_path', path);
-        document.querySelectorAll('.nas-nav').forEach((e) => {
-            const on = e.id === `nas-nav-${s.mode}`;
-            e.classList.toggle('active', on);
-            if (on) e.setAttribute('aria-current', 'page'); else e.removeAttribute('aria-current');
-        });
+        this.markNav();
         this.renderCrumb();
         this.renderTools();
         if (s.mode === 'sharing') return CloudPanel.renderSharing(exp, seq);
@@ -121,7 +131,8 @@ const NASManager = {
         exp.replaceChildren(h('p', { class: 'w-muted cx-wait', role: 'status', text: '搜尋中…' }));
         try {
             const p = new URLSearchParams({ q: s.q, kind: s.kind, path: s.path, space: s.space });
-            const data = await cloudApi(`/api/cloud/search?${p}`);
+            const everywhere = s.mode === 'drive' && !s.path && !s.space && s.q.trim() && !s.kind;   // 最上層：用索引一起找共用資料夾
+            const data = await cloudApi(everywhere ? `/api/shared/search?q=${encodeURIComponent(s.q)}` : `/api/cloud/search?${p}`);
             if (seq !== s.loadSeq) return;
             s.items = data.files;
             this.render();
@@ -139,7 +150,7 @@ const NASManager = {
         const link = (text, onclick, last) => h('button', { type: 'button', class: `crumb${last ? '' : ' muted'}`, text, onclick, 'aria-current': last ? 'location' : null });
         const parts = s.path.split('/').filter(Boolean);
         const skip = s.top ? s.top.split('/').length - 1 : 0;   // 共用資料夾：不顯示看不到的上層
-        const nodes = [link(CLOUD_MODES[s.mode], () => this.nav(s.mode), !parts.length)];
+        const nodes = [link(this.group()?.name || CLOUD_MODES[s.mode], () => this.nav(s.mode, this.group() ? s.space : ''), !parts.length)];
         parts.forEach((p, i) => {
             if (i < skip) return;
             const target = parts.slice(0, i + 1).join('/');
@@ -156,6 +167,7 @@ const NASManager = {
         show('cloud-search', browsing);
         show('cloud-filters', s.mode !== 'sharing');
         show('cloud-empty-trash', s.mode === 'trash');
+        show('cloud-group-trash', !!this.group() && s.canEdit);
         const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
         set('cloud-kind', s.kind);
         set('cloud-sort', s.sort);
@@ -269,7 +281,7 @@ const NASManager = {
         const icon = h('div', { class: 'fx-icon' });
         icon.innerHTML = this.fileIconSvg(f);
         if (!f.is_dir && CLOUD_THUMB.includes(f.ext) && s.mode !== 'trash') Object.assign(icon.dataset, { thumb: f.path, space: this.spaceOf(f), stamp: f.mtime || '' });
-        const place = s.searching || s.mode === 'starred' || s.mode === 'recent' ? f.path.split('/').slice(0, -1).join('/') || '最上層'
+        const place = s.searching || s.mode === 'starred' || s.mode === 'recent' ? [f.place, ...f.path.split('/').slice(0, -1)].filter(Boolean).join('/') || '最上層'
             : s.mode === 'trash' ? (f.days_left != null ? `${f.days_left} 天後清除` : f.original ? `原位置：${f.original.split('/').slice(0, -1).join('/') || '最上層'}` : '')
             : f.owner ? `${f.owner} · ${f.permission === 'edit' ? '可編輯' : '可檢視'}` : '';
         const badges = [f.starred && '★', f.shared && '已共用'].filter(Boolean).join(' ');
@@ -441,9 +453,10 @@ const NASManager = {
 
     async transfer(list, how) {
         const word = how === 'move' ? '移動' : '複製';
-        const dest = await CloudPicker.pick(`${word} ${list.length} 項到`, word);
-        if (dest === null) return;
-        await this.run(() => this.each(list, `/api/cloud/${how}`, { dest, dest_space: '' }), (n) => `已${word} ${n} 項到「${dest || '我的雲端硬碟'}」`);
+        const to = await CloudPicker.pick(`${word} ${list.length} 項到`, word, true);
+        if (to === null) return;
+        const { path: dest, space } = to;
+        await this.run(() => this.each(list, `/api/cloud/${how}`, { dest, dest_space: space }), (n) => `已${word} ${n} 項到「${[cloudGroupList.find((g) => g.space === space)?.name, dest].filter(Boolean).join('/') || '我的雲端硬碟'}」`);
     },
 
     async downloadItems(list) {

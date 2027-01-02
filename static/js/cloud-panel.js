@@ -186,28 +186,33 @@ function cxDialog(title, body, ...actions) {
     return dlg;
 }
 
-/** 選目的資料夾 → Promise<路徑|null> */
+/** 選目的資料夾 → Promise<路徑|null>；groups＝也能選共用資料夾，回傳 { path, space } */
 const CloudPicker = {
-    pick(title, ok) {
+    pick(title, ok, groups = false) {
         return new Promise((resolve) => {
-            let path = NASManager.state.space ? '' : NASManager.state.path;
+            const writable = groups ? cloudGroupList.filter((g) => g.permission === 'edit') : [];
+            let space = writable.some((g) => g.space === NASManager.state.space) ? NASManager.state.space : '';
+            let path = NASManager.state.space !== space ? '' : NASManager.state.path;
+            const where = cxSelect([['', '我的雲端硬碟'], ...writable.map((g) => [g.space, g.name])], space);
+            where.setAttribute('aria-label', '位置');
+            where.onchange = () => { space = where.value; show(''); };
             let value = null;
             const list = h('div', { class: 'cx-folders' });
             const here = h('p', { class: 'w-muted', role: 'status' });
             const show = async (p) => {
                 try {
-                    const d = await cloudApi(`/api/nas/list?mode=drive&path=${encodeURIComponent(p)}`);
+                    const d = await cloudApi(`/api/nas/list?mode=drive&path=${encodeURIComponent(p)}&space=${encodeURIComponent(space)}`);
                     path = p;
-                    here.textContent = `目前：${p || '我的雲端硬碟'}`;
+                    here.textContent = `目前：${p || where.selectedOptions[0].textContent}`;
                     const dirs = d.files.filter((f) => f.is_dir);
                     list.replaceChildren(...[p ? h('button', { type: 'button', class: 'context-menu-item', text: '‹ 上一層', onclick: () => show(p.split('/').slice(0, -1).join('/')) }) : null,
                         ...dirs.map((f) => h('button', { type: 'button', class: 'context-menu-item', onclick: () => show(f.path) }, cloudIcon(CX.open), h('span', { text: f.name })))].filter(Boolean),
                         ...(dirs.length ? [] : [h('p', { class: 'w-muted cx-wait', text: '這裡沒有子資料夾' })]));
                 } catch (err) { if (p) show(''); else list.replaceChildren(h('p', { text: err.message })); }
             };
-            const dlg = cxDialog(title, h('div', {}, here, list),
+            const dlg = cxDialog(title, h('div', {}, writable.length ? where : null, here, list),
                 h('button', { type: 'button', class: 'btn btn-outline', text: '取消', onclick: () => dlg.close() }),
-                h('button', { type: 'button', class: 'btn btn-primary', text: `${ok}到這裡`, onclick: () => { value = path; dlg.close(); } }));
+                h('button', { type: 'button', class: 'btn btn-primary', text: `${ok}到這裡`, onclick: () => { value = groups ? { path, space } : path; dlg.close(); } }));
             dlg.addEventListener('close', () => resolve(value));
             show(path);
         });
